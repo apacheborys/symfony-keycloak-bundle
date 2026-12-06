@@ -4,3 +4,7 @@ composer.lock
 /.phpunit.cache/
 /.rector/
 /var/
+
+# JetBrains IDE settings
+.idea/
+*.iml
