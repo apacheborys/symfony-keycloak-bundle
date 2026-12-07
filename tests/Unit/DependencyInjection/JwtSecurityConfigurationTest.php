@@ -7,6 +7,7 @@ namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Unit\DependencyInjection
 use Apacheborys\SymfonyKeycloakBridgeBundle\KeycloakBridgeBundle;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Config\Definition\BaseNode;
 use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
@@ -58,6 +59,38 @@ final class JwtSecurityConfigurationTest extends TestCase
             ...$policy,
             'expose_infrastructure_failure_status' => true,
         ], self::process($policy)['security']);
+    }
+
+    public function testAcceptsStringEnvironmentPlaceholders(): void
+    {
+        BaseNode::setPlaceholder('__env_test_issuer__', ['string' => '']);
+        BaseNode::setPlaceholder('__env_test_audience__', ['string' => '']);
+        $policy = [
+            'allowed_issuers' => ['__env_test_issuer__'],
+            'allowed_audiences' => ['__env_test_audience__'],
+        ];
+        try {
+            self::assertSame([
+                ...$policy,
+                'expose_infrastructure_failure_status' => true,
+            ], self::process($policy)['security']);
+        } finally {
+            BaseNode::resetPlaceholders();
+        }
+    }
+
+    public function testRejectsNonStringEnvironmentPlaceholders(): void
+    {
+        BaseNode::setPlaceholder('__env_test_issuer__', ['int' => 42]);
+        try {
+            $this->expectException(InvalidConfigurationException::class);
+            self::process([
+                'allowed_issuers' => ['__env_test_issuer__'],
+                'allowed_audiences' => ['api'],
+            ]);
+        } finally {
+            BaseNode::resetPlaceholders();
+        }
     }
 
     /**

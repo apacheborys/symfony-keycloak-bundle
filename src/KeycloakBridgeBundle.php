@@ -43,6 +43,8 @@ final class KeycloakBridgeBundle extends AbstractBundle
     #[Override]
     public function configure(DefinitionConfigurator $definition): void
     {
+        // Validate blank entries on the list, not on individual env placeholders.
+        // Explicit string prototypes let Symfony validate dynamic value types.
         $definition
             ->rootNode()
             ->children()
@@ -65,34 +67,26 @@ final class KeycloakBridgeBundle extends AbstractBundle
                             ->requiresAtLeastOneElement()
                             ->performNoDeepMerging()
                             ->validate()
-                                ->ifTrue(static fn (array $values): bool => !array_is_list($values))
-                                ->thenInvalid('Expected a list of strings.')
+                                ->ifTrue(static fn (array $values): bool => !array_is_list($values) || array_filter(
+                                    $values,
+                                    static fn (mixed $value): bool => !is_string($value) || trim($value) === '',
+                                ) !== [])
+                                ->thenInvalid('Expected a list of non-blank strings.')
                             ->end()
-                            ->variablePrototype()
-                                ->validate()
-                                    ->ifTrue(
-                                        static fn (mixed $value): bool => !is_string($value) || trim($value) === '',
-                                    )
-                                    ->thenInvalid('Expected a non-blank string.')
-                                ->end()
-                            ->end()
+                            ->stringPrototype()->cannotBeEmpty()->end()
                         ->end()
                         ->arrayNode('allowed_audiences')
                             ->isRequired()
                             ->requiresAtLeastOneElement()
                             ->performNoDeepMerging()
                             ->validate()
-                                ->ifTrue(static fn (array $values): bool => !array_is_list($values))
-                                ->thenInvalid('Expected a list of strings.')
+                                ->ifTrue(static fn (array $values): bool => !array_is_list($values) || array_filter(
+                                    $values,
+                                    static fn (mixed $value): bool => !is_string($value) || trim($value) === '',
+                                ) !== [])
+                                ->thenInvalid('Expected a list of non-blank strings.')
                             ->end()
-                            ->variablePrototype()
-                                ->validate()
-                                    ->ifTrue(
-                                        static fn (mixed $value): bool => !is_string($value) || trim($value) === '',
-                                    )
-                                    ->thenInvalid('Expected a non-blank string.')
-                                ->end()
-                            ->end()
+                            ->stringPrototype()->cannotBeEmpty()->end()
                         ->end()
                         ->booleanNode('expose_infrastructure_failure_status')->defaultTrue()->end()
                     ->end()
