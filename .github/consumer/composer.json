@@ -1,0 +1,20 @@
+{
+    "name": "apacheborys/bridge-consumer-test",
+    "description": "Check installation as a dependency with stable transitive packages.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "apacheborys/symfony-keycloak-bundle": "*@dev"
+    },
+    "minimum-stability": "stable",
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../.."
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/apacheborys/keycloak-php-client"
+        }
+    ]
+}

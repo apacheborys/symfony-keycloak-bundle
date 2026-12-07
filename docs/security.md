@@ -214,6 +214,8 @@ The authenticator logs:
 
 Logging behavior:
 
+- an issuer rejected before client verification is logged at `debug` with only
+  `jwt_fingerprint` and `reason: issuer_not_allowed`
 - authentication and authorization failures are logged at `warning`
 - rate limiting is also logged at `warning`
 - transport, server, invalid-response, and generic Keycloak failures are logged at `error`

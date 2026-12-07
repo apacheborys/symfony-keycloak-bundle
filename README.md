@@ -37,14 +37,18 @@ flowchart LR
 
 ## Install
 
-Requires PHP 8.4 or newer. This branch uses `keycloak-php-client` at
-`ee292430d9089a7624e74cb11d08728e0389bc13` because the acceptance contract has not
-been tagged yet. Consumers must explicitly allow that development dependency;
-replace it with a tagged version after the client release.
+Requires PHP 8.4 or newer and `keycloak-php-client` ^0.1.0.
+
+Configure both VCS repositories in the consuming application's `composer.json`
+before installing. Composer does not inherit repository definitions from dependencies.
 
 ```bash
+composer config repositories.keycloak-php-client vcs https://github.com/apacheborys/keycloak-php-client
+composer config repositories.symfony-keycloak-bundle vcs https://github.com/apacheborys/symfony-keycloak-bundle
 composer require apacheborys/symfony-keycloak-bundle
 ```
+
+The client dependency uses a stable tag; `minimum-stability: stable` is supported.
 
 Enable the bundle:
 

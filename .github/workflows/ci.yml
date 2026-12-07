@@ -22,6 +22,11 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --prefer-dist
 
+      - name: Install as dependency with stable transitive packages
+        run: >-
+          composer install --working-dir=.github/consumer
+          --no-interaction --no-scripts --no-plugins --prefer-dist
+
       - name: PHPCS
         run: composer phpcs
 

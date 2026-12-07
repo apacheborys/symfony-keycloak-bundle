@@ -106,6 +106,11 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
         }
 
         if (!in_array($jwt->getPayload()->getIss(), $this->allowedIssuers, true)) {
+            $this->logger?->debug('Keycloak JWT acceptance failed: issuer is not allowed.', [
+                'jwt_fingerprint' => sha1($rawJwt),
+                'reason' => 'issuer_not_allowed',
+            ]);
+
             throw KeycloakJwtAuthenticationException::unsupportedIssuer();
         }
 

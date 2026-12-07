@@ -527,11 +527,12 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
         )->getUser()->getUserIdentifier());
     }
 
-    public function testRejectsAnotherRealmOnTrustedHostBeforeCallingAcceptanceService(): void
+    public function testRejectsAndLogsAnotherRealmOnTrustedHostBeforeCallingAcceptanceService(): void
     {
         $service = $this->createMock(KeycloakJwtAcceptanceServiceInterface::class);
         $service->expects(self::never())->method('verifyJwt');
-        $authenticator = $this->createAuthenticator(true, acceptanceService: $service);
+        $logger = new InMemoryLogger();
+        $authenticator = $this->createAuthenticator(true, logger: $logger, acceptanceService: $service);
         $jwt = self::buildJwt(issuer: 'https://example.test/realms/other-realm');
 
         self::assertAuthenticationFailure(
@@ -541,6 +542,16 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
             expectedReason: KeycloakJwtAuthenticationException::REASON_UNSUPPORTED_ISSUER,
             expectedStatusCode: Response::HTTP_UNAUTHORIZED,
         );
+        self::assertSame([
+            [
+                'level' => LogLevel::DEBUG,
+                'message' => 'Keycloak JWT acceptance failed: issuer is not allowed.',
+                'context' => [
+                    'jwt_fingerprint' => sha1($jwt),
+                    'reason' => 'issuer_not_allowed',
+                ],
+            ],
+        ], $logger->records);
     }
 
     /**
