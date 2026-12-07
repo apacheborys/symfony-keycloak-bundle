@@ -128,6 +128,10 @@ final class TestKernel extends Kernel
             ]
         );
 
+        $container->parameters()
+            ->set('env(KEYCLOAK_TEST_ISSUER)', 'https://example.test/realms/users-realm')
+            ->set('env(KEYCLOAK_TEST_AUDIENCE)', 'bridge-api');
+
         $services = $container->services();
 
         $services
@@ -154,8 +158,8 @@ final class TestKernel extends Kernel
                 'logger_service' => 'test.logger',
                 'realm_list_ttl' => 30,
                 'security' => [
-                    'allowed_issuers' => ['https://example.test/realms/users-realm'],
-                    'allowed_audiences' => ['bridge-api'],
+                    'allowed_issuers' => ['%env(KEYCLOAK_TEST_ISSUER)%'],
+                    'allowed_audiences' => ['%env(KEYCLOAK_TEST_AUDIENCE)%'],
                     'expose_infrastructure_failure_status' => $this->exposeInfrastructureFailureStatus,
                 ],
                 'user_entities' => [
