@@ -6,6 +6,7 @@ namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Kernel;
 
 use Apacheborys\KeycloakPhpClient\Service\KeycloakService;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakServiceInterface;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtAcceptanceServiceInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtVerificationServiceInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakUserIdentifierAttributeServiceInterface;
 use Apacheborys\SymfonyKeycloakBridgeBundle\KeycloakBridgeBundle;
@@ -59,6 +60,7 @@ final class TestKernel extends Kernel
                 {
                     $serviceId = KeycloakService::class;
                     $aliasId = KeycloakServiceInterface::class;
+                    $acceptanceAliasId = KeycloakJwtAcceptanceServiceInterface::class;
                     $jwtAliasId = KeycloakJwtVerificationServiceInterface::class;
                     $identifierAliasId = KeycloakUserIdentifierAttributeServiceInterface::class;
                     $mapperId = LocalEntityMapper::class;
@@ -74,6 +76,10 @@ final class TestKernel extends Kernel
 
                     if ($container->hasAlias($aliasId)) {
                         $container->getAlias($aliasId)->setPublic(true);
+                    }
+
+                    if ($container->hasAlias($acceptanceAliasId)) {
+                        $container->getAlias($acceptanceAliasId)->setPublic(true);
                     }
 
                     if ($container->hasAlias($jwtAliasId)) {
@@ -148,6 +154,8 @@ final class TestKernel extends Kernel
                 'logger_service' => 'test.logger',
                 'realm_list_ttl' => 30,
                 'security' => [
+                    'allowed_issuers' => ['https://example.test/realms/users-realm'],
+                    'allowed_audiences' => ['bridge-api'],
                     'expose_infrastructure_failure_status' => $this->exposeInfrastructureFailureStatus,
                 ],
                 'user_entities' => [

@@ -5,7 +5,7 @@ The bundle ships with `Apacheborys\SymfonyKeycloakBridgeBundle\Security\Keycloak
 Its job is intentionally narrow:
 
 - read a bearer token from the `Authorization` header
-- check that the token issuer belongs to the configured Keycloak base URL
+- require an exact trusted issuer and at least one accepted resource audience
 - verify the JWT signature and time-based claims
 - resolve the Symfony user identifier from the configured local identifier claim
 - project Keycloak realm and resource roles into Symfony roles
@@ -13,6 +13,37 @@ Its job is intentionally narrow:
 During `verifyJwt(...)` it also catches the typed exception model exposed by
 `apacheborys/keycloak-php-client` and translates those failures into controlled Symfony
 authentication failures instead of letting them bubble into a `500`.
+
+## JWT Acceptance Configuration
+
+```yaml
+# config/packages/keycloak_bridge.yaml (fragment)
+keycloak_bridge:
+  security:
+    allowed_issuers:
+      - 'https://keycloak.example.com/realms/users'
+    allowed_audiences:
+      - 'orders-api'
+```
+
+These are mandatory non-empty lists injected into the authenticator at container
+initialization. Set each application's API audiences explicitly. `base_url` and
+`client_id` configure the Keycloak client and do not establish token acceptance.
+
+The client accepts `aud` as either a string or a list of strings and requires at
+least one exact, case-sensitive match. `azp` identifies the requesting client;
+it is never substituted for `aud`. Thus `aud: orders-api, azp: frontend` can be
+accepted, while `aud: account, azp: orders-api` is rejected.
+
+The authenticator uses `KeycloakJwtAcceptanceServiceInterface`, implemented by
+`KeycloakService`, for issuer/audience policy plus technical verification. The
+separate `KeycloakJwtVerificationServiceInterface` only provides technical JWT
+verification (signature, temporal claims, discovery issuer consistency).
+
+Migration: add both lists to existing YAML and use PHP 8.4+. An acceptance failure
+now returns `token_validation_failed` rather than `signature_validation_failed`,
+because the boolean result also covers audience policy. Unsupported issuers keep
+`unsupported_issuer`.
 
 ## Firewall Setup
 
@@ -79,14 +110,14 @@ sequenceDiagram
     autonumber
     participant Request as HTTP Request
     participant Auth as KeycloakJwtAuthenticator
-    participant Verify as KeycloakJwtVerificationServiceInterface
+    participant Verify as KeycloakJwtAcceptanceServiceInterface
     participant JWT as JWT Payload
     participant User as KeycloakJwtUser
 
     Request->>Auth: Authorization: Bearer <jwt>
     Auth->>JWT: parse token
-    Auth->>Auth: validate issuer against base_url
-    Auth->>Verify: verifyJwt(rawJwt)
+    Auth->>Auth: check exact issuer allowlist
+    Auth->>Verify: verifyJwt(rawJwt, allowedIssuers, allowedAudiences)
     alt verification returns valid
         Verify-->>Auth: valid
         Auth->>JWT: read configured identifier claim
@@ -108,7 +139,8 @@ Authentication fails when:
 
 - there is no bearer token
 - the token is malformed
-- the issuer does not match the configured Keycloak base URL
+- the issuer is not explicitly allowed, including an unlisted realm on the same host
+- `aud` is absent, malformed, or has no exact match in the audience allowlist
 - signature validation fails
 - the configured local identifier claim is missing from the payload
 
@@ -119,7 +151,12 @@ By default the authenticator responds with:
 - `502 Bad Gateway` when Keycloak returns an invalid response
 - `503 Service Unavailable` when Keycloak is temporarily unavailable
 
-That infrastructure-aware behavior comes from typed exceptions raised by
+These status mappings apply when the injected acceptance service propagates typed
+exceptions. The default client catches technical verification failures and returns
+`false`, which the authenticator maps to `401` / `token_validation_failed`; it does
+not expose upstream status codes for those failures.
+
+The typed exception mapping supports
 `apacheborys/keycloak-php-client`, including authentication, authorization, rate-limit,
 transport, server, and invalid-response failures.
 
@@ -128,6 +165,8 @@ If you want to hide infrastructure state from clients, configure:
 ```yaml
 keycloak_bridge:
   security:
+    allowed_issuers: ['https://keycloak.example.com/realms/users']
+    allowed_audiences: ['orders-api']
     expose_infrastructure_failure_status: false
 ```
 
@@ -152,7 +191,7 @@ Important properties:
 
 - `message` is always the generic user-facing string `Authentication failed.`
 - `reason` is a safe machine-readable code such as `malformed_token`,
-  `signature_validation_failed`, `keycloak_rate_limited`, or `keycloak_unavailable`
+  `token_validation_failed`, `keycloak_rate_limited`, or `keycloak_unavailable`
 - raw JWT values are never returned
 - the `Authorization` header is never returned
 - `client_secret`, `access_token`, `refresh_token`, and `password` values are never returned
@@ -178,7 +217,8 @@ Logging behavior:
 - authentication and authorization failures are logged at `warning`
 - rate limiting is also logged at `warning`
 - transport, server, invalid-response, and generic Keycloak failures are logged at `error`
-- normal malformed or invalid JWT input is not logged by default
+- the client logs rejected tokens at `debug` when a logger is configured;
+  the acceptance service records a fingerprint and reason, never the token
 
 The logger does not receive:
 

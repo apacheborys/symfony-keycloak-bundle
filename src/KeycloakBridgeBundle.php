@@ -8,6 +8,8 @@ use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClient;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClientFactory;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClientInterface;
 use Apacheborys\KeycloakPhpClient\Mapper\LocalKeycloakUserBridgeMapperInterface;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtAcceptanceServiceInterface;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtVerificationService;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtVerificationServiceInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakOidcAuthenticationServiceInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakRealmServiceInterface;
@@ -56,8 +58,42 @@ final class KeycloakBridgeBundle extends AbstractBundle
                 ->scalarNode('logger_service')->defaultNull()->end()
                 ->integerNode('realm_list_ttl')->min(0)->defaultValue(3600)->end()
                 ->arrayNode('security')
-                    ->addDefaultsIfNotSet()
+                    ->isRequired()
                     ->children()
+                        ->arrayNode('allowed_issuers')
+                            ->isRequired()
+                            ->requiresAtLeastOneElement()
+                            ->performNoDeepMerging()
+                            ->validate()
+                                ->ifTrue(static fn (array $values): bool => !array_is_list($values))
+                                ->thenInvalid('Expected a list of strings.')
+                            ->end()
+                            ->variablePrototype()
+                                ->validate()
+                                    ->ifTrue(
+                                        static fn (mixed $value): bool => !is_string($value) || trim($value) === '',
+                                    )
+                                    ->thenInvalid('Expected a non-blank string.')
+                                ->end()
+                            ->end()
+                        ->end()
+                        ->arrayNode('allowed_audiences')
+                            ->isRequired()
+                            ->requiresAtLeastOneElement()
+                            ->performNoDeepMerging()
+                            ->validate()
+                                ->ifTrue(static fn (array $values): bool => !array_is_list($values))
+                                ->thenInvalid('Expected a list of strings.')
+                            ->end()
+                            ->variablePrototype()
+                                ->validate()
+                                    ->ifTrue(
+                                        static fn (mixed $value): bool => !is_string($value) || trim($value) === '',
+                                    )
+                                    ->thenInvalid('Expected a non-blank string.')
+                                ->end()
+                            ->end()
+                        ->end()
                         ->booleanNode('expose_infrastructure_failure_status')->defaultTrue()->end()
                     ->end()
                 ->end()
@@ -109,6 +145,8 @@ final class KeycloakBridgeBundle extends AbstractBundle
      *  logger_service: string|null,
      *  realm_list_ttl: int,
      *  security: array{
+     *      allowed_issuers: list<string>,
+     *      allowed_audiences: list<string>,
      *      expose_infrastructure_failure_status: bool
      *  },
      *  user_entities: array<string, array{
@@ -206,15 +244,22 @@ final class KeycloakBridgeBundle extends AbstractBundle
             referencedId: KeycloakService::class
         );
         $services->alias(id: KeycloakOidcAuthenticationServiceInterface::class, referencedId: KeycloakService::class);
-        $services->alias(id: KeycloakJwtVerificationServiceInterface::class, referencedId: KeycloakService::class);
+        $services->alias(id: KeycloakJwtAcceptanceServiceInterface::class, referencedId: KeycloakService::class);
+        $services->set(id: KeycloakJwtVerificationService::class)
+            ->args(arguments: [service(serviceId: KeycloakHttpClientInterface::class), $loggerRef]);
+        $services->alias(
+            id: KeycloakJwtVerificationServiceInterface::class,
+            referencedId: KeycloakJwtVerificationService::class,
+        );
         $services->alias(id: KeycloakRealmServiceInterface::class, referencedId: KeycloakService::class);
 
         $services
             ->set(id: KeycloakJwtAuthenticator::class)
             ->args(
                 arguments: [
-                    service(serviceId: KeycloakJwtVerificationServiceInterface::class),
-                    service(serviceId: KeycloakClientConfig::class),
+                    service(serviceId: KeycloakJwtAcceptanceServiceInterface::class),
+                    $config['security']['allowed_issuers'],
+                    $config['security']['allowed_audiences'],
                     tagged_iterator(tag: 'keycloak.user_entity_config'),
                     service(serviceId: CallsignValuePrefixer::class),
                     $config['security']['expose_infrastructure_failure_status'],

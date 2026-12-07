@@ -21,6 +21,7 @@ final class KeycloakJwtAuthenticationException extends AuthenticationException
     public const string REASON_TOKEN_NOT_PROVIDED = 'token_not_provided';
     public const string REASON_MALFORMED_TOKEN = 'malformed_token';
     public const string REASON_UNSUPPORTED_ISSUER = 'unsupported_issuer';
+    public const string REASON_TOKEN_VALIDATION_FAILED = 'token_validation_failed';
     public const string REASON_SIGNATURE_VALIDATION_FAILED = 'signature_validation_failed';
     public const string REASON_IDENTIFIER_CLAIM_MISSING = 'identifier_claim_missing';
     public const string REASON_KEYCLOAK_AUTHENTICATION_FAILED = 'keycloak_authentication_failed';
@@ -66,6 +67,15 @@ final class KeycloakJwtAuthenticationException extends AuthenticationException
         return new self(
             messageKey: 'JWT issuer is not supported.',
             reasonCode: self::REASON_UNSUPPORTED_ISSUER,
+            statusCode: Response::HTTP_UNAUTHORIZED,
+        );
+    }
+
+    public static function tokenValidationFailed(): self
+    {
+        return new self(
+            messageKey: 'JWT validation failed.',
+            reasonCode: self::REASON_TOKEN_VALIDATION_FAILED,
             statusCode: Response::HTTP_UNAUTHORIZED,
         );
     }

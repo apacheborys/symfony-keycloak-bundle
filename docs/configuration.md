@@ -11,6 +11,9 @@ keycloak_bridge:
   client_id: '%env(KEYCLOAK_CLIENT_ID)%'
   client_secret: '%env(KEYCLOAK_CLIENT_SECRET)%'
   callsign: '%env(KEYCLOAK_CALLSIGN)%'
+  security:
+    allowed_issuers: ['%env(KEYCLOAK_TOKEN_ISSUER)%']
+    allowed_audiences: ['%env(KEYCLOAK_API_AUDIENCE)%']
   user_entities:
     App\Entity\User:
       realm: '%env(KEYCLOAK_USERS_REALM)%'
@@ -46,17 +49,21 @@ When you keep configuration minimal, the bridge still does real work for you:
 | `cache_pool` | no | PSR-6 cache pool service ID |
 | `logger_service` | no | PSR-3 logger service ID |
 | `realm_list_ttl` | no | Cache TTL for realm listing |
+| `security.allowed_issuers` | yes | Non-empty list of exact trusted issuer URLs, including `/realms/<realm>` |
+| `security.allowed_audiences` | yes | Non-empty list of accepted API/resource audiences |
 | `security.expose_infrastructure_failure_status` | no | Keep operational `429`/`502`/`503` statuses from authenticator failures instead of collapsing them to `401` |
 
 If you omit the service IDs, the bundle relies on container aliases for the related PSR interfaces.
 
 ## `security`
 
-Use the `security` block for the authenticator's failure-response policy.
+Use the `security` block for explicit JWT acceptance rules and the failure-response policy.
 
 ```yaml
 keycloak_bridge:
   security:
+    allowed_issuers: ['https://keycloak.example.com/realms/users']
+    allowed_audiences: ['orders-api']
     expose_infrastructure_failure_status: true
 ```
 
@@ -64,7 +71,14 @@ Options:
 
 | Option | Required | Default | Purpose |
 | --- | --- | --- | --- |
+| `allowed_issuers` | yes | none | Exact, case-sensitive issuer values. No trust inferred from `base_url` or the realm used by client credentials. |
+| `allowed_audiences` | yes | none | API/resource audiences; at least one must match a token audience exactly. Independent of `client_id` and `azp`. |
 | `expose_infrastructure_failure_status` | no | `true` | When `true`, authentication failures caused by Keycloak rate limiting, invalid upstream responses, or temporary unavailability keep their mapped HTTP statuses. When `false`, the authenticator always returns `401` while still returning a safe reason code and still logging the real upstream context. |
+
+Both lists are required, even if the application has not enabled the JWT firewall yet.
+Missing, empty, associative, or non-string/blank entries fail configuration processing.
+For multiple values, use YAML lists; individual entries can come from environment
+variables, as in the minimal configuration above. Values are not trimmed or normalized.
 
 Behavior:
 
@@ -89,6 +103,9 @@ Each entry is keyed by class name:
 ```yaml
 keycloak_bridge:
   callsign: '%env(KEYCLOAK_CALLSIGN)%'
+  security:
+    allowed_issuers: ['%env(KEYCLOAK_TOKEN_ISSUER)%']
+    allowed_audiences: ['%env(KEYCLOAK_API_AUDIENCE)%']
   user_entities:
     App\Entity\User:
       realm: '%env(KEYCLOAK_USERS_REALM)%'
@@ -126,6 +143,9 @@ Use `attributes_map` when you want to project more than just the canonical local
 ```yaml
 keycloak_bridge:
   callsign: '%env(KEYCLOAK_CALLSIGN)%'
+  security:
+    allowed_issuers: ['%env(KEYCLOAK_TOKEN_ISSUER)%']
+    allowed_audiences: ['%env(KEYCLOAK_API_AUDIENCE)%']
   user_entities:
     App\Entity\User:
       realm: '%env(KEYCLOAK_USERS_REALM)%'
@@ -201,6 +221,9 @@ Role behavior is now configured per entity:
 ```yaml
 keycloak_bridge:
   callsign: '%env(KEYCLOAK_CALLSIGN)%'
+  security:
+    allowed_issuers: ['%env(KEYCLOAK_TOKEN_ISSUER)%']
+    allowed_audiences: ['%env(KEYCLOAK_API_AUDIENCE)%']
   user_entities:
     App\Entity\User:
       realm: '%env(KEYCLOAK_USERS_REALM)%'
@@ -230,6 +253,9 @@ Example:
 ```yaml
 keycloak_bridge:
   callsign: '%env(KEYCLOAK_CALLSIGN)%'
+  security:
+    allowed_issuers: ['%env(KEYCLOAK_TOKEN_ISSUER)%']
+    allowed_audiences: ['%env(KEYCLOAK_API_AUDIENCE)%']
   user_entities:
     App\Entity\User:
       realm: '%env(KEYCLOAK_USERS_REALM)%'
@@ -250,6 +276,9 @@ If the default login, attribute projection, or role projection rules do not fit 
 ```yaml
 keycloak_bridge:
   callsign: '%env(KEYCLOAK_CALLSIGN)%'
+  security:
+    allowed_issuers: ['%env(KEYCLOAK_TOKEN_ISSUER)%']
+    allowed_audiences: ['%env(KEYCLOAK_API_AUDIENCE)%']
   user_entities:
     App\Entity\User:
       realm: '%env(KEYCLOAK_USERS_REALM)%'

@@ -13,10 +13,11 @@ The goal is simple:
 In the happy path you configure only:
 
 - Keycloak base client credentials
+- explicit trusted JWT issuers and accepted API audiences
 - a unique application `callsign`
 - the target realm for each user entity
 
-Everything else can be inferred:
+User mapping defaults can be inferred:
 
 - the bundle uses `KeycloakUserInterface::getId()` as the canonical local identifier automatically
 - the bundle prepends the configured `callsign.` to every Keycloak-facing attribute value and role name
@@ -35,6 +36,11 @@ flowchart LR
 ```
 
 ## Install
+
+Requires PHP 8.4 or newer. This branch uses `keycloak-php-client` at
+`ee292430d9089a7624e74cb11d08728e0389bc13` because the acceptance contract has not
+been tagged yet. Consumers must explicitly allow that development dependency;
+replace it with a tagged version after the client release.
 
 ```bash
 composer require apacheborys/symfony-keycloak-bundle
@@ -59,6 +65,9 @@ keycloak_bridge:
   client_id: '%env(KEYCLOAK_CLIENT_ID)%'
   client_secret: '%env(KEYCLOAK_CLIENT_SECRET)%'
   callsign: '%env(KEYCLOAK_CALLSIGN)%'
+  security:
+    allowed_issuers: ['%env(KEYCLOAK_TOKEN_ISSUER)%']
+    allowed_audiences: ['%env(KEYCLOAK_API_AUDIENCE)%']
   user_entities:
     App\Entity\User:
       realm: '%env(KEYCLOAK_USERS_REALM)%'
@@ -109,6 +118,10 @@ Behavior summary:
 - if you set `keycloak_bridge.security.expose_infrastructure_failure_status: false`, the
   authenticator always responds with `401` instead
 
+The default client reports technical verification failures as `false`, resulting
+in `401` / `token_validation_failed`. The upstream status mappings above apply
+when an injected acceptance service propagates typed Keycloak exceptions.
+
 The response body is intentionally minimal and safe:
 
 ```json
@@ -135,6 +148,7 @@ You can autowire these interfaces directly:
 
 - `Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClientInterface`
 - `Apacheborys\KeycloakPhpClient\Service\KeycloakServiceInterface`
+- `Apacheborys\KeycloakPhpClient\Service\KeycloakJwtAcceptanceServiceInterface`
 - `Apacheborys\KeycloakPhpClient\Service\KeycloakJwtVerificationServiceInterface`
 - `Apacheborys\KeycloakPhpClient\Service\KeycloakOidcAuthenticationServiceInterface`
 - `Apacheborys\KeycloakPhpClient\Service\KeycloakUserIdentifierAttributeServiceInterface`
@@ -142,6 +156,11 @@ You can autowire these interfaces directly:
 - `Apacheborys\KeycloakPhpClient\Service\KeycloakRealmServiceInterface`
 - `Apacheborys\SymfonyKeycloakBridgeBundle\Security\KeycloakJwtAuthenticator`
 - `Apacheborys\SymfonyKeycloakBridgeBundle\Service\KeycloakBootstrapper`
+
+`KeycloakJwtAcceptanceServiceInterface` resolves to `KeycloakService` and requires
+`verifyJwt($jwt, $allowedIssuers, $allowedAudiences)`. The authenticator uses this
+contract. `KeycloakJwtVerificationServiceInterface` resolves to the separate
+technical verifier and does not apply the application's issuer/audience allowlists.
 
 ## Design Notes
 
