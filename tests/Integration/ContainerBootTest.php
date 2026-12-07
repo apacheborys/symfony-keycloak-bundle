@@ -8,6 +8,8 @@ use Apacheborys\KeycloakPhpClient\DTO\RoleDto;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakServiceInterface;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClientInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakService;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtAcceptanceServiceInterface;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtVerificationService;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtVerificationServiceInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakUserIdentifierAttributeServiceInterface;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Mapper\LocalEntityMapper;
@@ -87,6 +89,25 @@ final class ContainerBootTest extends KernelTestCase
         self::assertTrue($container->has(KeycloakBootstrapper::class));
         self::assertInstanceOf(KeycloakJwtAuthenticator::class, $container->get(KeycloakJwtAuthenticator::class));
         self::assertInstanceOf(KeycloakBootstrapper::class, $container->get(KeycloakBootstrapper::class));
+    }
+
+    public function testContainerSeparatesAcceptanceAndTechnicalVerificationContracts(): void
+    {
+        self::bootKernel();
+        $container = static::getContainer();
+        $acceptance = $container->get(KeycloakJwtAcceptanceServiceInterface::class);
+        $verification = $container->get(KeycloakJwtVerificationServiceInterface::class);
+
+        self::assertSame($container->get(KeycloakServiceInterface::class), $acceptance);
+        self::assertInstanceOf(KeycloakJwtVerificationService::class, $verification);
+        self::assertNotSame($acceptance, $verification);
+        $authenticator = $container->get(KeycloakJwtAuthenticator::class);
+        $acceptanceProperty = new \ReflectionProperty($authenticator, 'jwtAcceptanceService');
+        $issuerProperty = new \ReflectionProperty($authenticator, 'allowedIssuers');
+        $audienceProperty = new \ReflectionProperty($authenticator, 'allowedAudiences');
+        self::assertSame($acceptance, $acceptanceProperty->getValue($authenticator));
+        self::assertSame(['https://example.test/realms/users-realm'], $issuerProperty->getValue($authenticator));
+        self::assertSame(['bridge-api'], $audienceProperty->getValue($authenticator));
     }
 
     public function testContainerInjectsConfiguredLoggerIntoAuthenticator(): void

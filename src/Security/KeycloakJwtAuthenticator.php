@@ -12,8 +12,7 @@ use Apacheborys\KeycloakPhpClient\Exception\KeycloakInvalidResponseException;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakRateLimitException;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakServerException;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakTransportException;
-use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtVerificationServiceInterface;
-use Apacheborys\KeycloakPhpClient\ValueObject\KeycloakClientConfig;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtAcceptanceServiceInterface;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Model\UserEntityConfig;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Security\Exception\KeycloakJwtAuthenticationException;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Service\Internal\CallsignValuePrefixer;
@@ -41,11 +40,14 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
     private readonly array $configuredIdentifierClaimNames;
 
     /**
+     * @param list<string> $allowedIssuers
+     * @param list<string> $allowedAudiences
      * @param iterable<UserEntityConfig> $userEntityConfigs
      */
     public function __construct(
-        private readonly KeycloakJwtVerificationServiceInterface $jwtVerificationService,
-        private readonly KeycloakClientConfig $keycloakClientConfig,
+        private readonly KeycloakJwtAcceptanceServiceInterface $jwtAcceptanceService,
+        private readonly array $allowedIssuers,
+        private readonly array $allowedAudiences,
         iterable $userEntityConfigs,
         private readonly CallsignValuePrefixer $callsignValuePrefixer,
         private readonly bool $exposeInfrastructureFailureStatus = true,
@@ -103,12 +105,17 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
             }
         }
 
-        if (!$this->isIssuerSupported(issuer: $jwt->getPayload()->getIss())) {
+        if (!in_array($jwt->getPayload()->getIss(), $this->allowedIssuers, true)) {
+            $this->logger?->debug('Keycloak JWT acceptance failed: issuer is not allowed.', [
+                'jwt_fingerprint' => sha1($rawJwt),
+                'reason' => 'issuer_not_allowed',
+            ]);
+
             throw KeycloakJwtAuthenticationException::unsupportedIssuer();
         }
 
         try {
-            $verificationResult = $this->jwtVerificationService->verifyJwt(jwt: $rawJwt);
+            $verificationResult = $this->verifyTokenAcceptance($rawJwt);
         } catch (
             KeycloakRateLimitException
             | KeycloakServerException
@@ -124,7 +131,7 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
         }
 
         if (!$verificationResult) {
-            throw KeycloakJwtAuthenticationException::signatureValidationFailed();
+            throw KeycloakJwtAuthenticationException::tokenValidationFailed();
         }
 
         $userIdentifier = $this->resolveUserIdentifier(jwt: $jwt);
@@ -255,70 +262,6 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
         return array_keys($roles);
     }
 
-    private function isIssuerSupported(string $issuer): bool
-    {
-        $issuerParts = parse_url(url: $issuer);
-        $baseUrlParts = parse_url(url: $this->keycloakClientConfig->getBaseUrl());
-
-        if (!is_array($issuerParts) || !is_array($baseUrlParts)) {
-            return false;
-        }
-
-        $issuerScheme = strtolower((string) ($issuerParts['scheme'] ?? ''));
-        $baseScheme = strtolower((string) ($baseUrlParts['scheme'] ?? ''));
-        if ($issuerScheme === '' || $baseScheme === '' || $issuerScheme !== $baseScheme) {
-            return false;
-        }
-
-        $issuerHost = strtolower((string) ($issuerParts['host'] ?? ''));
-        $baseHost = strtolower((string) ($baseUrlParts['host'] ?? ''));
-        if ($issuerHost === '' || $baseHost === '' || $issuerHost !== $baseHost) {
-            return false;
-        }
-
-        $issuerPort = $issuerParts['port'] ?? $this->resolveDefaultPort(scheme: $issuerScheme);
-        $basePort = $baseUrlParts['port'] ?? $this->resolveDefaultPort(scheme: $baseScheme);
-        if ($issuerPort !== $basePort) {
-            return false;
-        }
-
-        $issuerPath = trim((string) ($issuerParts['path'] ?? ''), '/');
-        $basePath = trim((string) ($baseUrlParts['path'] ?? ''), '/');
-
-        if ($basePath !== '') {
-            if ($issuerPath === $basePath) {
-                return false;
-            }
-
-            if (!str_starts_with($issuerPath . '/', $basePath . '/')) {
-                return false;
-            }
-        }
-
-        $segments = explode(separator: '/', string: $issuerPath);
-        foreach ($segments as $index => $segment) {
-            if ($segment !== 'realms') {
-                continue;
-            }
-
-            $realm = $segments[$index + 1] ?? null;
-            if (is_string($realm) && $realm !== '') {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private function resolveDefaultPort(string $scheme): ?int
-    {
-        return match ($scheme) {
-            'http' => 80,
-            'https' => 443,
-            default => null,
-        };
-    }
-
     private function extractBearerToken(Request $request): ?string
     {
         $header = $request->headers->get('Authorization');
@@ -336,6 +279,21 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
         }
 
         return $token;
+    }
+
+    /**
+     * Custom acceptance services can propagate upstream exceptions even though
+     * the default client implementation reports verification failures as false.
+     *
+     * @throws KeycloakException
+     */
+    private function verifyTokenAcceptance(string $rawJwt): bool
+    {
+        return $this->jwtAcceptanceService->verifyJwt(
+            jwt: $rawJwt,
+            allowedIssuers: $this->allowedIssuers,
+            allowedAudiences: $this->allowedAudiences,
+        );
     }
 
     private function logKeycloakVerificationFailure(KeycloakException $exception): void

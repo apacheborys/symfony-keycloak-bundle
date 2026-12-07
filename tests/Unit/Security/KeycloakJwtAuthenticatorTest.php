@@ -12,7 +12,15 @@ use Apacheborys\KeycloakPhpClient\Exception\KeycloakRateLimitException;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakServerException;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakTransportException;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtVerificationServiceInterface;
-use Apacheborys\KeycloakPhpClient\ValueObject\KeycloakClientConfig;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtAcceptanceServiceInterface;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakService;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakUserManagementServiceInterface;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakRoleManagementServiceInterface;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakUserIdentifierAttributeServiceInterface;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakOidcAuthenticationServiceInterface;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakRealmServiceInterface;
+use Apacheborys\KeycloakPhpClient\Service\Internal\LocalUserMapperResolver;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Model\UserEntityConfig;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Security\Exception\KeycloakJwtAuthenticationException;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Security\KeycloakJwtAuthenticator;
@@ -32,7 +40,7 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
 {
     public function testSupportsReturnsTrueForJwtFromConfiguredKeycloakIssuer(): void
     {
-        $authenticator = $this->createAuthenticator(verificationResult: true, baseUrl: 'https://example.test');
+        $authenticator = $this->createAuthenticator(verificationResult: true);
         $jwt = self::buildJwt(issuer: 'https://example.test/realms/users-realm');
 
         $request = new Request(server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $jwt]);
@@ -42,7 +50,7 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
 
     public function testSupportsReturnsTrueForJwtFromUnexpectedIssuer(): void
     {
-        $authenticator = $this->createAuthenticator(verificationResult: true, baseUrl: 'https://example.test');
+        $authenticator = $this->createAuthenticator(verificationResult: true);
         $jwt = self::buildJwt(issuer: 'https://other.example.test/realms/users-realm');
 
         $request = new Request(server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $jwt]);
@@ -52,7 +60,7 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
 
     public function testAuthenticateBuildsSymfonyUserFromJwtClaims(): void
     {
-        $authenticator = $this->createAuthenticator(verificationResult: true, baseUrl: 'https://example.test');
+        $authenticator = $this->createAuthenticator(verificationResult: true);
         $jwt = self::buildJwt(
             issuer: 'https://example.test/realms/users-realm',
             preferredUsername: 'alice@example.test',
@@ -78,7 +86,7 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
 
     public function testAuthenticateBuildsSymfonyUserFromConfiguredJwtClaimName(): void
     {
-        $authenticator = $this->createAuthenticator(verificationResult: true, baseUrl: 'https://example.test');
+        $authenticator = $this->createAuthenticator(verificationResult: true);
         $jwt = self::buildJwt(
             issuer: 'https://example.test/realms/users-realm',
             preferredUsername: 'alice@example.test',
@@ -101,7 +109,7 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
 
     public function testAuthenticateThrowsWhenConfiguredIdentifierClaimIsMissing(): void
     {
-        $authenticator = $this->createAuthenticator(verificationResult: true, baseUrl: 'https://example.test');
+        $authenticator = $this->createAuthenticator(verificationResult: true);
         $jwt = self::buildJwt(
             issuer: 'https://example.test/realms/users-realm',
             preferredUsername: 'alice@example.test',
@@ -121,7 +129,7 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
 
     public function testAuthenticateThrowsWhenJwtVerificationFails(): void
     {
-        $authenticator = $this->createAuthenticator(verificationResult: false, baseUrl: 'https://example.test');
+        $authenticator = $this->createAuthenticator(verificationResult: false);
         $jwt = self::buildJwt(
             issuer: 'https://example.test/realms/users-realm',
             additionalPayloadClaims: ['external_user_id' => 'bridge.some-external-user-id'],
@@ -133,15 +141,15 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
         self::assertAuthenticationFailure(
             authenticator: $authenticator,
             request: $request,
-            expectedMessage: 'JWT signature validation failed.',
-            expectedReason: KeycloakJwtAuthenticationException::REASON_SIGNATURE_VALIDATION_FAILED,
+            expectedMessage: 'JWT validation failed.',
+            expectedReason: KeycloakJwtAuthenticationException::REASON_TOKEN_VALIDATION_FAILED,
             expectedStatusCode: Response::HTTP_UNAUTHORIZED,
         );
     }
 
     public function testAuthenticateThrowsWhenJwtIssuerIsUnsupported(): void
     {
-        $authenticator = $this->createAuthenticator(verificationResult: true, baseUrl: 'https://example.test');
+        $authenticator = $this->createAuthenticator(verificationResult: true);
         $jwt = self::buildJwt(
             issuer: 'https://other.example.test/realms/users-realm',
             additionalPayloadClaims: ['external_user_id' => 'bridge.some-external-user-id'],
@@ -161,7 +169,7 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
 
     public function testAuthenticateThrowsWhenJwtIsMalformed(): void
     {
-        $authenticator = $this->createAuthenticator(verificationResult: true, baseUrl: 'https://example.test');
+        $authenticator = $this->createAuthenticator(verificationResult: true);
         $request = new Request(server: ['HTTP_AUTHORIZATION' => 'Bearer not-a-jwt']);
 
         self::assertTrue($authenticator->supports($request));
@@ -191,7 +199,6 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
                     keycloakError: 'Bearer ' . $rawJwt,
                 ),
             ),
-            baseUrl: 'https://example.test',
         );
         $request = new Request(server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $rawJwt]);
 
@@ -229,7 +236,7 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
 
     public function testOnAuthenticationFailureUsesBridgeExceptionStatusAndReasonCode(): void
     {
-        $authenticator = $this->createAuthenticator(verificationResult: true, baseUrl: 'https://example.test');
+        $authenticator = $this->createAuthenticator(verificationResult: true);
         $response = $authenticator->onAuthenticationFailure(
             new Request(),
             KeycloakJwtAuthenticationException::fromKeycloakException(
@@ -372,7 +379,7 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
 
     public function testAuthenticationFailureResponseDoesNotIncludeRawJwt(): void
     {
-        $authenticator = $this->createAuthenticator(verificationResult: true, baseUrl: 'https://example.test');
+        $authenticator = $this->createAuthenticator(verificationResult: true);
         $rawJwt = 'header.payload.signature';
         $request = new Request(server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $rawJwt]);
 
@@ -412,7 +419,6 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
                     correlationId: 'access_token=secret refresh_token=secret client_secret=secret password=secret',
                 ),
             ),
-            baseUrl: 'https://example.test',
             logger: $logger,
         );
         $request = new Request(server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $rawJwt]);
@@ -470,7 +476,6 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
                     correlationId: 'access_token=secret refresh_token=secret client_secret=secret password=secret',
                 ),
             ),
-            baseUrl: 'https://example.test',
             logger: $logger,
             exposeInfrastructureFailureStatus: false,
         );
@@ -503,20 +508,123 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
         self::assertSame(503, $logger->records[0]['context']['status_code']);
     }
 
+    public function testForwardsExplicitAllowlistsToAcceptanceService(): void
+    {
+        $jwt = self::buildJwt(
+            issuer: 'https://example.test/realms/users-realm',
+            additionalPayloadClaims: ['external_user_id' => 'bridge.user-id'],
+        );
+        $service = $this->createMock(KeycloakJwtAcceptanceServiceInterface::class);
+        $service->expects(self::once())->method('verifyJwt')->with(
+            $jwt,
+            ['https://example.test/realms/users-realm'],
+            ['bridge-api'],
+        )->willReturn(true);
+        $authenticator = $this->createAuthenticator(true, acceptanceService: $service);
+
+        self::assertSame('user-id', $authenticator->authenticate(
+            new Request(server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $jwt]),
+        )->getUser()->getUserIdentifier());
+    }
+
+    public function testRejectsAndLogsAnotherRealmOnTrustedHostBeforeCallingAcceptanceService(): void
+    {
+        $service = $this->createMock(KeycloakJwtAcceptanceServiceInterface::class);
+        $service->expects(self::never())->method('verifyJwt');
+        $logger = new InMemoryLogger();
+        $authenticator = $this->createAuthenticator(true, logger: $logger, acceptanceService: $service);
+        $jwt = self::buildJwt(issuer: 'https://example.test/realms/other-realm');
+
+        self::assertAuthenticationFailure(
+            authenticator: $authenticator,
+            request: new Request(server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $jwt]),
+            expectedMessage: 'JWT issuer is not supported.',
+            expectedReason: KeycloakJwtAuthenticationException::REASON_UNSUPPORTED_ISSUER,
+            expectedStatusCode: Response::HTTP_UNAUTHORIZED,
+        );
+        self::assertSame([
+            [
+                'level' => LogLevel::DEBUG,
+                'message' => 'Keycloak JWT acceptance failed: issuer is not allowed.',
+                'context' => [
+                    'jwt_fingerprint' => sha1($jwt),
+                    'reason' => 'issuer_not_allowed',
+                ],
+            ],
+        ], $logger->records);
+    }
+
+    /**
+     * @param array<string, mixed> $claims
+     */
+    #[DataProvider('audienceCases')]
+    public function testAuthenticationUsesClientAudiencePolicy(array $claims, bool $accepted): void
+    {
+        $verification = $this->createMock(KeycloakJwtVerificationServiceInterface::class);
+        $verification->expects($accepted ? self::once() : self::never())->method('verifyJwt')->willReturn(true);
+        $service = new KeycloakService(
+            userManagementService: $this->createStub(KeycloakUserManagementServiceInterface::class),
+            roleManagementService: $this->createStub(KeycloakRoleManagementServiceInterface::class),
+            userIdentifierAttributeService: $this->createStub(KeycloakUserIdentifierAttributeServiceInterface::class),
+            oidcAuthenticationService: $this->createStub(KeycloakOidcAuthenticationServiceInterface::class),
+            jwtVerificationService: $verification,
+            realmService: $this->createStub(KeycloakRealmServiceInterface::class),
+            mapperResolver: new LocalUserMapperResolver([]),
+        );
+        $authenticator = $this->createAuthenticator(true, acceptanceService: $service);
+        $jwt = self::buildJwt(
+            issuer: 'https://example.test/realms/users-realm',
+            additionalPayloadClaims: [...$claims, 'external_user_id' => 'bridge.user-id'],
+        );
+        $request = new Request(server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $jwt]);
+
+        if ($accepted) {
+            self::assertSame('user-id', $authenticator->authenticate($request)->getUser()->getUserIdentifier());
+
+            return;
+        }
+
+        $exception = self::catchAuthenticationFailure($authenticator, $request);
+        $response = $authenticator->onAuthenticationFailure($request, $exception);
+        self::assertNotNull($response);
+        self::assertSame(Response::HTTP_UNAUTHORIZED, $response->getStatusCode());
+        self::assertStringNotContainsString($jwt, (string) $response->getContent());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, bool}>
+     */
+    public static function audienceCases(): iterable
+    {
+        yield 'string audience, different requesting client' => [['aud' => 'bridge-api', 'azp' => 'frontend'], true];
+        yield 'multiple audiences with a match' => [['aud' => ['account', 'bridge-api']], true];
+        yield 'azp cannot replace wrong audience' => [['aud' => 'account', 'azp' => 'bridge-api'], false];
+        yield 'azp cannot replace null audience' => [['aud' => null, 'azp' => 'bridge-api'], false];
+        yield 'case-sensitive audience' => [['aud' => 'Bridge-Api'], false];
+        yield 'empty audiences' => [['aud' => []], false];
+        yield 'invalid audience type' => [['aud' => 42], false];
+    }
+
     private function createAuthenticator(
         bool|\Throwable $verificationResult,
-        string $baseUrl,
         ?LoggerInterface $logger = null,
         bool $exposeInfrastructureFailureStatus = true,
+        ?KeycloakJwtAcceptanceServiceInterface $acceptanceService = null,
     ): KeycloakJwtAuthenticator {
         return new KeycloakJwtAuthenticator(
-            jwtVerificationService: new class ($verificationResult) implements KeycloakJwtVerificationServiceInterface {
+            jwtAcceptanceService: $acceptanceService ?? new class ($verificationResult) implements
+                KeycloakJwtAcceptanceServiceInterface
+            {
                 public function __construct(
                     private readonly bool|\Throwable $verificationResult,
                 ) {
                 }
 
-                public function verifyJwt(string $jwt): bool
+                /**
+                 * @param list<string> $allowedIssuers
+                 * @param list<string> $allowedAudiences
+                 */
+                public function verifyJwt(string $jwt, array $allowedIssuers, array $allowedAudiences): bool
                 {
                     if ($this->verificationResult instanceof \Throwable) {
                         throw $this->verificationResult;
@@ -525,13 +633,8 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
                     return $this->verificationResult;
                 }
             },
-            keycloakClientConfig: new KeycloakClientConfig(
-                baseUrl: $baseUrl,
-                clientRealm: 'master',
-                clientId: 'bridge-client',
-                clientSecret: 'bridge-secret',
-                realmListTtl: 30,
-            ),
+            allowedIssuers: ['https://example.test/realms/users-realm'],
+            allowedAudiences: ['bridge-api'],
             userEntityConfigs: [
                 new UserEntityConfig(
                     realm: 'users-realm',
@@ -576,7 +679,7 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
             'iat' => $now - 60,
             'jti' => '6ed6bdad-4a6f-4e4e-a2b9-8ebf6f354be1',
             'iss' => $issuer,
-            'aud' => ['account'],
+            'aud' => ['bridge-api'],
             'sub' => '8fb97efd-f1f8-4728-a8e7-84037d2bc688',
             'typ' => 'Bearer',
             'azp' => 'bridge-client',
@@ -635,7 +738,6 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
     {
         $authenticator = $this->createAuthenticator(
             verificationResult: $verificationResult,
-            baseUrl: 'https://example.test',
         );
         $request = new Request(server: ['HTTP_AUTHORIZATION' => 'Bearer ' . self::buildJwt(
             issuer: 'https://example.test/realms/users-realm',

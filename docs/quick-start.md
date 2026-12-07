@@ -28,6 +28,9 @@ keycloak_bridge:
   client_id: '%env(KEYCLOAK_CLIENT_ID)%'
   client_secret: '%env(KEYCLOAK_CLIENT_SECRET)%'
   callsign: '%env(KEYCLOAK_CALLSIGN)%'
+  security:
+    allowed_issuers: ['%env(KEYCLOAK_TOKEN_ISSUER)%']
+    allowed_audiences: ['%env(KEYCLOAK_API_AUDIENCE)%']
   user_entities:
     App\Entity\User:
       realm: '%env(KEYCLOAK_USERS_REALM)%'
