@@ -246,7 +246,7 @@ final class ContainerBootTest extends KernelTestCase
         self::assertSame(['local-user-id', 'local_user_id'], $userEntityConfig->getUserIdentifierJwtClaimNames());
         self::assertSame(
             ['roles' => ['admin'], 'scopes' => ['openid']],
-            $userEntityConfig->getUserIdentifierAttributeConfig()->getRequired()?->toArray(),
+            $userEntityConfig->getUserIdentifierAttributeConfig()->getRequirement()?->getRule()?->toArray(),
         );
         self::assertSame(
             'local-user-id',

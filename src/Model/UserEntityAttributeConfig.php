@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Model;
 
 use Apacheborys\KeycloakPhpClient\DTO\Request\Realm\UserProfile\EnsureUserIdentifierAttributeDto;
-use Apacheborys\KeycloakPhpClient\DTO\Response\Realm\UserProfile\AttributeRequiredDto;
+use Apacheborys\KeycloakPhpClient\DTO\Realm\UserProfile\AttributeRequiredDto;
 use Apacheborys\KeycloakPhpClient\Entity\KeycloakUserInterface;
+use Apacheborys\KeycloakPhpClient\ValueObject\AttributeRequirement;
 use BackedEnum;
 use InvalidArgumentException;
 use LogicException;
@@ -21,9 +22,7 @@ final readonly class UserEntityAttributeConfig
     /** @var class-string */
     private string $className;
 
-    private bool $hasRequiredConfiguration;
-
-    private ?AttributeRequiredDto $required;
+    private ?AttributeRequirement $requirement;
 
     /**
      * @param array{roles?: list<string>, scopes?: list<string>}|bool|null $required
@@ -44,8 +43,7 @@ final readonly class UserEntityAttributeConfig
 
         /** @var class-string $className */
         $this->className = $className;
-        $this->hasRequiredConfiguration = $required !== null;
-        $this->required = $this->normalizeRequired(required: $required);
+        $this->requirement = $this->normalizeRequirement(required: $required);
 
         if ($this->property === '') {
             throw new InvalidArgumentException('The "property" configuration value cannot be empty.');
@@ -113,17 +111,21 @@ final readonly class UserEntityAttributeConfig
 
     public function hasRequiredConfiguration(): bool
     {
-        return $this->hasRequiredConfiguration;
+        return $this->requirement !== null;
     }
 
-    public function getRequired(): ?AttributeRequiredDto
+    /**
+     * The declared requirement: null when `required` is not configured (the realm keeps its rule),
+     * optional for `false`, required for `true` or `{roles, scopes}`.
+     */
+    public function getRequirement(): ?AttributeRequirement
     {
-        return $this->required;
+        return $this->requirement;
     }
 
     public function requiresBootstrapSync(): bool
     {
-        return $this->createIfMissing || $this->shouldExposeInJwt() || $this->hasRequiredConfiguration;
+        return $this->createIfMissing || $this->shouldExposeInJwt() || $this->hasRequiredConfiguration();
     }
 
     public function buildEnsureAttributeDto(bool $forceCreateIfMissing = false): EnsureUserIdentifierAttributeDto
@@ -134,6 +136,7 @@ final readonly class UserEntityAttributeConfig
             createIfMissing: $forceCreateIfMissing || $this->createIfMissing,
             exposeInJwt: $this->shouldExposeInJwt(),
             jwtClaimName: $this->jwtClaimName,
+            requirement: $this->requirement,
         );
     }
 
@@ -253,14 +256,18 @@ final readonly class UserEntityAttributeConfig
     /**
      * @param array{roles?: list<string>, scopes?: list<string>}|bool|null $required
      */
-    private function normalizeRequired(array|bool|null $required): ?AttributeRequiredDto
+    private function normalizeRequirement(array|bool|null $required): ?AttributeRequirement
     {
-        if ($required === null || $required === false) {
+        if ($required === null) {
             return null;
         }
 
+        if ($required === false) {
+            return AttributeRequirement::optional();
+        }
+
         if ($required === true) {
-            return new AttributeRequiredDto();
+            return AttributeRequirement::required(new AttributeRequiredDto());
         }
 
         $unknownKeys = array_diff(array_keys($required), ['roles', 'scopes']);
@@ -286,9 +293,11 @@ final readonly class UserEntityAttributeConfig
             value: $required['scopes'] ?? [],
         );
 
-        return new AttributeRequiredDto(
-            roles: $roles,
-            scopes: $scopes,
+        return AttributeRequirement::required(
+            new AttributeRequiredDto(
+                roles: $roles,
+                scopes: $scopes,
+            ),
         );
     }
 

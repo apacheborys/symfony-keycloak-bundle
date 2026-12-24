@@ -8,6 +8,7 @@ use Apacheborys\SymfonyKeycloakBridgeBundle\Model\UserEntityConfig;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\LocalUser;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\MethodBasedIdentifierUser;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class UserEntityConfigTest extends TestCase
@@ -48,7 +49,7 @@ final class UserEntityConfigTest extends TestCase
         self::assertSame(['local-user-id', 'local_user_id'], $config->getUserIdentifierJwtClaimNames());
         self::assertSame(
             ['roles' => ['admin'], 'scopes' => ['openid']],
-            $config->getUserIdentifierAttributeConfig()->getRequired()?->toArray(),
+            $config->getUserIdentifierAttributeConfig()->getRequirement()?->getRule()?->toArray(),
         );
         self::assertSame('local-user-id', $config->buildEnsureUserIdentifierAttributeDto()->getAttributeName());
         self::assertSame(
@@ -127,7 +128,60 @@ final class UserEntityConfigTest extends TestCase
         self::assertTrue($config->getUserIdentifierAttributeConfig()->hasRequiredConfiguration());
         self::assertSame('external-user-id', $config->getUserIdentifierAttributeConfig()->getAttributeName());
         self::assertSame('external_user_id', $config->getUserIdentifierAttributeConfig()->getJwtClaimName());
-        self::assertNull($config->getUserIdentifierAttributeConfig()->getRequired());
+        self::assertNull($config->getUserIdentifierAttributeConfig()->getRequirement()?->getRule());
+    }
+
+    /**
+     * TDD-001 §4.3: the configured `required` value maps onto the client's declared requirement.
+     *
+     * @param array{roles?: list<string>, scopes?: list<string>}|bool|null $required
+     * @param array<string, mixed>|null $expectedRule
+     */
+    #[DataProvider('requiredMapping')]
+    public function testMapsRequiredOntoTheDeclaredRequirement(
+        array|bool|null $required,
+        bool $expectDeclared,
+        ?array $expectedRule,
+    ): void {
+        $attribute = [
+            'property' => 'id',
+            'attribute_name' => null,
+            'jwt_claim_name' => null,
+            'create_if_missing' => false,
+        ];
+        if ($required !== null) {
+            $attribute['required'] = $required;
+        }
+
+        $config = new UserEntityConfig(
+            realm: 'users-realm',
+            className: LocalUser::class,
+            attributesMap: [$attribute],
+        );
+
+        $dto = $config->buildBootstrapUserIdentifierAttributeDto();
+
+        self::assertSame($expectDeclared, $dto->hasDeclaredRequirement());
+        self::assertSame($expectedRule, $dto->getRequirement()?->getRule()?->toArray());
+    }
+
+    /**
+     * @return iterable<string, array{
+     *     array{roles?: list<string>, scopes?: list<string>}|bool|null,
+     *     bool,
+     *     array<string, mixed>|null,
+     * }>
+     */
+    public static function requiredMapping(): iterable
+    {
+        yield 'omitted: undeclared, the realm keeps its rule' => [null, false, null];
+        yield 'false: optional' => [false, true, null];
+        yield 'true: always required' => [true, true, []];
+        yield 'roles and scopes: required with that rule' => [
+            ['roles' => ['admin'], 'scopes' => ['openid']],
+            true,
+            ['roles' => ['admin'], 'scopes' => ['openid']],
+        ];
     }
 
     public function testRejectsDuplicatedAttributeProperty(): void

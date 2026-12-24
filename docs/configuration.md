@@ -186,33 +186,45 @@ Important behavior:
 - blank names are rejected early during container build
 - `required: true` means "always required"
 - `required: false` explicitly removes Keycloak `required` rules during bootstrap
-- omitting `required` leaves the current Keycloak rule as-is; for freshly created attributes this means the underlying client defaults still apply
+- omitting `required` leaves the current Keycloak rule as-is; a freshly created attribute is optional
 
 ### `required`
 
-The bridge projects the typed Keycloak `required` fields that are supported by
-`apacheborys/keycloak-php-client`.
+The bridge passes the configured value to `apacheborys/keycloak-php-client` as the attribute's
+declared requirement. During bootstrap the client creates or reconciles the attribute in a single
+write, together with validators and permissions.
+
+| `required` | Declared requirement | Effect during bootstrap |
+| --- | --- | --- |
+| omitted / `null` | none | a new attribute is created optional; an existing attribute keeps the realm's rule |
+| `false` | `AttributeRequirement::optional()` | the `required` rule is removed |
+| `true` | `AttributeRequirement::required(new AttributeRequiredDto())` | required always, for every role and scope |
+| `{ roles, scopes }` | `AttributeRequirement::required(new AttributeRequiredDto(roles, scopes))` | required for those roles and scopes |
 
 Examples:
 
 ```yaml
 attributes_map:
   - property: 'id'
-    required: true
+    required: false
   - property: 'departmentCode'
     required:
       roles: ['admin']
       scopes: ['openid']
   - property: 'firstName'
-    required: false
+    required: true
 ```
 
-Interpretation:
+Be careful with a required identifier attribute (`property: 'id'`). Users without a value break if it is
+required for them: the realm admin, service accounts, and users created before the migration.
 
-- `true` means the attribute is required unconditionally
-- `roles` and `scopes` map directly to Keycloak required rules
-- `false` tells the bootstrapper to remove the `required` block from that attribute
-- `null` or omission means the bridge does not override the existing rule
+- **Login blocked:** while users may edit the attribute, Keycloak sends them to "update profile",
+  and a password grant fails with "Account is not fully set up".
+- **User sync fails:** otherwise Keycloak rejects admin-API creates and updates of these users with
+  `error-user-attribute-required`.
+
+Leave the identifier optional unless every user gets a value before the rule applies.
+`required: false` repairs a realm where an older release made it required.
 
 ## `role`
 
