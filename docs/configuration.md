@@ -187,6 +187,10 @@ Important behavior:
 - `required: true` means "always required"
 - `required: false` explicitly removes Keycloak `required` rules during bootstrap
 - omitting `required` leaves the current Keycloak rule as-is; a freshly created attribute is optional
+- every attribute that bootstrap creates or reconciles is editable by administrators only: `admin` is
+  kept in `permissions.edit` and `user` is removed. The application writes these values through the
+  admin API, and a user-editable mapped attribute (above all the identifier) would let users change
+  what the application trusts
 
 ### `required`
 

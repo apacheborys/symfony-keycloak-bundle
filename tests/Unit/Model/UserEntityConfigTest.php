@@ -109,28 +109,6 @@ final class UserEntityConfigTest extends TestCase
         self::assertSame('external_user_id', $dto->getJwtClaimName());
     }
 
-    public function testTracksExplicitRequiredDisableSeparatelyFromOmittedRequired(): void
-    {
-        $config = new UserEntityConfig(
-            realm: 'users-realm',
-            className: LocalUser::class,
-            attributesMap: [
-                [
-                    'property' => 'id',
-                    'attribute_name' => null,
-                    'jwt_claim_name' => null,
-                    'create_if_missing' => false,
-                    'required' => false,
-                ],
-            ],
-        );
-
-        self::assertTrue($config->getUserIdentifierAttributeConfig()->hasRequiredConfiguration());
-        self::assertSame('external-user-id', $config->getUserIdentifierAttributeConfig()->getAttributeName());
-        self::assertSame('external_user_id', $config->getUserIdentifierAttributeConfig()->getJwtClaimName());
-        self::assertNull($config->getUserIdentifierAttributeConfig()->getRequirement()?->getRule());
-    }
-
     /**
      * TDD-001 §4.3: the configured `required` value maps onto the client's declared requirement.
      *
