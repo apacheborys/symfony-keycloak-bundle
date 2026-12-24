@@ -172,6 +172,7 @@ technical verifier and does not apply the application's issuer/audience allowlis
 - Keycloak profile attribute bootstrap is an explicit application concern via `KeycloakBootstrapper`.
 - Use `ensureUserIdentifierAttribute()` for the minimal happy path, or `ensureConfiguredAttributes()` when you want the whole `attributes_map` to be synchronized explicitly.
 - The default mapper is intentionally conservative; if your app needs different login or projection rules, switch the entity to a custom mapper.
+- Changes and upgrade notes: [`CHANGELOG.md`](CHANGELOG.md). Architecture decisions (ADRs) for this bundle and the client: [keycloak-cluster/docs/architecture](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/architecture/README.md).
 
 ## Development
 
