@@ -139,6 +139,9 @@ final class UserEntityConfigTest extends TestCase
 
         $dto = $config->buildBootstrapUserIdentifierAttributeDto();
 
+        // An explicit `id` mapping without names keeps the implicit defaults (upgrade notes rely on it).
+        self::assertSame('external-user-id', $dto->getAttributeName());
+        self::assertSame('external_user_id', $dto->getJwtClaimName());
         self::assertSame($expectDeclared, $dto->hasDeclaredRequirement());
         self::assertSame($expectedRule, $dto->getRequirement()?->getRule()?->toArray());
     }
