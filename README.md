@@ -37,7 +37,7 @@ flowchart LR
 
 ## Install
 
-Requires PHP 8.4 or newer and `keycloak-php-client` ^0.1.0.
+Requires PHP 8.4 or newer (tested on 8.4, 8.5 and 8.6) and `keycloak-php-client` ^0.1.1.
 
 Configure both VCS repositories in the consuming application's `composer.json`
 before installing. Composer does not inherit repository definitions from dependencies.
