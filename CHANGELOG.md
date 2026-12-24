@@ -43,7 +43,9 @@ Design decisions behind these changes are recorded in
 1. Update the constraint to `"apacheborys/symfony-keycloak-bundle": "^0.2"`. Composer pulls client
    `^0.2`. If your own code uses client DTOs, follow the client's upgrade notes.
 2. **Repair a realm that client 0.1 made required.** Set `required: false` on the identifier
-   mapping (`property: 'id'`) and run bootstrap once. Users without a value — the realm admin,
+   mapping and run bootstrap once. If you rely on the implicit identifier mapping, add it to
+   `attributes_map`: `- { property: 'id', required: false }`. The name stays `external-user-id`
+   unless you set `attribute_name`. Users without a value — the realm admin,
    service accounts, users created before the migration — are otherwise affected in one of two ways:
    - **login blocked** ("Account is not fully set up", or the "update profile" step), while users may
      edit the attribute;
