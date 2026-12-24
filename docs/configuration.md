@@ -138,7 +138,8 @@ Run it every `ttl / 2` or more often, so request paths never fetch keys themselv
 
 It exits non-zero when a realm could not be refreshed. The last good set stays in the pool, so requests keep
 working within `stale_grace`. The command and the web processes must share the pool. APCu does not share
-memory between the CLI and PHP-FPM, so do not use it for this pool.
+memory between the CLI and PHP-FPM, so do not use it for this pool (the container build log warns when the
+pool is APCu).
 
 ## `user_entities`
 

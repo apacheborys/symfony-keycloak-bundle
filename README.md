@@ -24,6 +24,8 @@ User mapping defaults can be inferred:
 - the default mapper projects that identifier into Keycloak attributes through that `callsign`
 - the same identifier is expected in JWT payload automatically
 - custom attribute mapping, role projection, and custom mappers stay opt-in
+- Keycloak signing keys are cached in `cache.app`, warmed up by `cache:warmup` / `cache:clear`, and can be refreshed
+  by cron with `bin/console keycloak:signing-keys:refresh` (see [`signing_keys`](docs/configuration.md#signing_keys))
 
 ```mermaid
 flowchart LR
