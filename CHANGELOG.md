@@ -7,7 +7,36 @@ public API, so `^0.1` does not pull it: upgrading is an explicit step, described
 
 Design decisions behind these changes are recorded in
 [keycloak-cluster/docs/architecture](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/architecture/README.md)
-(ADR 0003–0007).
+(ADR 0003–0008).
+
+## [0.3.0] — 2026-12-24
+
+### Changed
+
+- Requires `apacheborys/keycloak-php-client` **^0.3**: signing keys are cached as one set per realm with a short
+  TTL, bounded refresh, stale grace and stampede protection (see its
+  [CHANGELOG](https://github.com/apacheborys/keycloak-php-client/blob/main/CHANGELOG.md) and ADR 0008).
+- **`cache_pool` defaults to `cache.app`** (it was `null`, which meant no cache at all). Set `cache_pool: null`
+  to opt out; the container build log then warns.
+- The configured logger now also receives the client's signing-key warnings (failed refreshes).
+
+### Added
+
+- `signing_keys` options: `ttl`, `refresh_interval`, `stale_grace`, `discovery_ttl`, `refresh_ahead_ratio`,
+  `cold_start_wait_ms`, `warm_up`. Ranges are validated when the container is built.
+- Command `keycloak:signing-keys:refresh [--realm=...]` for a scheduled refresh (cron). It exits non-zero on
+  failure.
+- Cache warmer: `cache:warmup` / `cache:clear` fetch the keys of the realms in `security.allowed_issuers`
+  (optional, never fails the warm-up; disable with `signing_keys.warm_up: false`).
+- Dependency `symfony/console`.
+
+### Upgrading from 0.2
+
+1. Require `apacheborys/symfony-keycloak-bundle: ^0.3` (it pulls client `^0.3`).
+2. If you set `cache_pool` before, nothing changes. If you did not, `cache.app` is used now. For several hosts,
+   configure a shared pool (Redis, Memcached). Keep it private to the application.
+3. Optionally schedule `keycloak:signing-keys:refresh` every 5 minutes, and give the PSR-18 client a short
+   timeout (2–5 s).
 
 ## [0.2.0] — 2026-12-24
 
@@ -70,6 +99,7 @@ Design decisions behind these changes are recorded in
   administrators only, and existing attributes are reconciled on bootstrap. Run bootstrap once after
   upgrading. See [GHSA-f9cc-wgh4-rmfq](https://github.com/apacheborys/symfony-keycloak-bundle/security/advisories/GHSA-f9cc-wgh4-rmfq).
 
+[0.3.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.1.3...0.2.0
 [0.1.3]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.1.2...0.1.3
 [0.1.2]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.1.1...0.1.2

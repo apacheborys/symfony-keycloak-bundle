@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Kernel;
 
+use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClient;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakService;
+use Apacheborys\KeycloakPhpClient\ValueObject\KeycloakClientConfig;
+use Apacheborys\SymfonyKeycloakBridgeBundle\CacheWarmer\SigningKeysCacheWarmer;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakServiceInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtAcceptanceServiceInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtVerificationServiceInterface;
@@ -25,6 +28,7 @@ use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Kernel;
 
@@ -32,12 +36,27 @@ final class TestKernel extends Kernel
 {
     use MicroKernelTrait;
 
+    /**
+     * @param array<string, mixed> $keycloakOverrides top-level keycloak_bridge options replacing the defaults below
+     */
     public function __construct(
         string $environment,
         bool $debug,
         private readonly bool $exposeInfrastructureFailureStatus = true,
+        private readonly array $keycloakOverrides = [],
     ) {
         parent::__construct($environment, $debug);
+    }
+
+    /**
+     * Kernels with different overrides must not share a compiled container.
+     */
+    #[Override]
+    public function getCacheDir(): string
+    {
+        return $this->keycloakOverrides === []
+            ? parent::getCacheDir()
+            : sys_get_temp_dir() . '/keycloak-bridge-test/' . md5(serialize($this->keycloakOverrides));
     }
 
     #[Override]
@@ -69,6 +88,20 @@ final class TestKernel extends Kernel
                     $authenticatorAliasId = 'keycloak.jwt_authenticator';
                     $bootstrapperId = KeycloakBootstrapper::class;
                     $bootstrapperAliasId = 'keycloak.bootstrapper';
+
+                    foreach ([KeycloakClientConfig::class, SigningKeysCacheWarmer::class] as $id) {
+                        if ($container->hasDefinition($id)) {
+                            $container->getDefinition($id)->setPublic(true);
+                        }
+                    }
+
+                    if ($container->hasDefinition(KeycloakHttpClient::class)) {
+                        $cacheArgument = $container->getDefinition(KeycloakHttpClient::class)->getArgument(4);
+                        $container->setParameter(
+                            'test.signing_key_cache_pool',
+                            $cacheArgument instanceof Reference ? (string) $cacheArgument : null,
+                        );
+                    }
 
                     if ($container->hasDefinition($serviceId)) {
                         $container->getDefinition($serviceId)->setPublic(true);
@@ -157,6 +190,7 @@ final class TestKernel extends Kernel
                 'stream_factory_service' => 'psr17.factory',
                 'logger_service' => 'test.logger',
                 'realm_list_ttl' => 30,
+                'signing_keys' => ['ttl' => 300, 'cold_start_wait_ms' => 0],
                 'security' => [
                     'allowed_issuers' => ['%env(KEYCLOAK_TEST_ISSUER)%'],
                     'allowed_audiences' => ['%env(KEYCLOAK_TEST_AUDIENCE)%'],
@@ -192,6 +226,7 @@ final class TestKernel extends Kernel
                         'mapper' => CustomMappedUserMapper::class,
                     ],
                 ],
+                ...$this->keycloakOverrides,
             ]
         );
     }

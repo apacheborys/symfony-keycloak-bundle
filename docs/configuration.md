@@ -46,9 +46,10 @@ When you keep configuration minimal, the bridge still does real work for you:
 | `http_client_service` | no | Symfony service ID for PSR-18 client |
 | `request_factory_service` | no | Symfony service ID for PSR-17 request factory |
 | `stream_factory_service` | no | Symfony service ID for PSR-17 stream factory |
-| `cache_pool` | no | PSR-6 cache pool service ID |
+| `cache_pool` | no | PSR-6 cache pool service ID. Default `cache.app`; `null` caches signing keys per process only (see [`signing_keys`](#signing_keys)) |
 | `logger_service` | no | PSR-3 logger service ID |
 | `realm_list_ttl` | no | Cache TTL for realm listing |
+| `signing_keys` | no | Signing-key cache for JWT verification, see [`signing_keys`](#signing_keys) |
 | `security.allowed_issuers` | yes | Non-empty list of exact trusted issuer URLs, including `/realms/<realm>` |
 | `security.allowed_audiences` | yes | Non-empty list of accepted API/resource audiences |
 | `security.expose_infrastructure_failure_status` | no | Keep operational `429`/`502`/`503` statuses from authenticator failures instead of collapsing them to `401` |
@@ -95,6 +96,50 @@ Behavior:
   "reason": "keycloak_unavailable"
 }
 ```
+
+## `signing_keys`
+
+Every JWT verification needs the realm's signing keys. The client caches them in `cache_pool` by the rules of
+ADR 0008: one set per realm with a short TTL, at most one refresh per interval, the last good set during
+Keycloak outages, refresh ahead to avoid an avalanche at expiry, and a short wait on a cold start instead of
+401s. Details: the client's [Signing-Key Cache](https://github.com/apacheborys/keycloak-php-client/blob/main/docs/signing-key-cache.md).
+
+```yaml
+keycloak_bridge:
+  cache_pool: cache.app            # default; must be shared by all processes and private to the app
+  signing_keys:
+    ttl: 600                       # seconds the key set is trusted (60–86400)
+    refresh_interval: 30           # at most one refresh per realm per interval (1–ttl)
+    stale_grace: 3600              # last good set during outages, then fail closed (0–86400, 0 disables)
+    discovery_ttl: 3600            # discovery document (60–86400)
+    refresh_ahead_ratio: 0.2       # refresh early in the last 20 % of the ttl (0–0.5, 0 disables)
+    cold_start_wait_ms: 1000       # wait for another process's refresh instead of a 401 (0–5000)
+    warm_up: true                  # fetch the keys during cache:warmup / cache:clear
+```
+
+**Pool.** `cache.app` is the default. With the default filesystem adapter it is shared by the processes of one
+host. For several hosts, point `cache_pool` at a Redis or Memcached pool, so the refresh limit holds across
+hosts and one warm-up serves all of them. Cached keys are trusted for verification, so the pool must be
+private to the application. With `cache_pool: null` the keys are cached per process: under PHP-FPM that is
+one request, and the container build log, the refresh command and the warmer say so.
+
+**Warm-up on deploy.** With `warm_up: true` (default), `cache:warmup` and `cache:clear` fetch the keys of every
+realm in `security.allowed_issuers`, so the first requests after a deploy find them in the pool. The warmer is
+optional (`--no-optional-warmers` skips it) and never fails the warm-up. If Keycloak cannot be reached, it logs
+a warning, and requests fetch the keys themselves. If you build images without access to Keycloak, give the
+PSR-18 client a short timeout, or set `warm_up: false` and warm up at container start instead.
+
+**Scheduled refresh.** `bin/console keycloak:signing-keys:refresh [--realm=users ...]` refreshes the same realms.
+Run it every `ttl / 2` or more often, so request paths never fetch keys themselves:
+
+```cron
+*/5 * * * * cd /srv/app && php bin/console keycloak:signing-keys:refresh --no-interaction
+```
+
+It exits non-zero when a realm could not be refreshed. The last good set stays in the pool, so requests keep
+working within `stale_grace`. The command and the web processes must share the pool. APCu does not share
+memory between the CLI and PHP-FPM, so do not use it for this pool (the container build log warns when the
+pool is APCu).
 
 ## `user_entities`
 

@@ -24,6 +24,8 @@ User mapping defaults can be inferred:
 - the default mapper projects that identifier into Keycloak attributes through that `callsign`
 - the same identifier is expected in JWT payload automatically
 - custom attribute mapping, role projection, and custom mappers stay opt-in
+- Keycloak signing keys are cached in `cache.app`, warmed up by `cache:warmup` / `cache:clear`, and can be refreshed
+  by cron with `bin/console keycloak:signing-keys:refresh` (see [`signing_keys`](docs/configuration.md#signing_keys))
 
 ```mermaid
 flowchart LR
@@ -37,7 +39,7 @@ flowchart LR
 
 ## Install
 
-Requires PHP 8.4 or newer (tested on 8.4, 8.5 and 8.6) and `keycloak-php-client` ^0.2.
+Requires PHP 8.4 or newer (tested on 8.4, 8.5 and 8.6) and `keycloak-php-client` ^0.3.
 
 Configure both VCS repositories in the consuming application's `composer.json`
 before installing. Composer does not inherit repository definitions from dependencies.

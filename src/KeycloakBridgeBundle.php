@@ -19,6 +19,10 @@ use Apacheborys\KeycloakPhpClient\Service\KeycloakServiceInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakUserIdentifierAttributeServiceInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakUserManagementServiceInterface;
 use Apacheborys\KeycloakPhpClient\ValueObject\KeycloakClientConfig;
+use Apacheborys\KeycloakPhpClient\ValueObject\SigningKeyCachePolicy;
+use Apacheborys\SymfonyKeycloakBridgeBundle\CacheWarmer\SigningKeysCacheWarmer;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Command\RefreshSigningKeysCommand;
+use Apacheborys\SymfonyKeycloakBridgeBundle\DependencyInjection\Compiler\SigningKeyCachePoolPass;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Factory\UserEntityConfigFactory;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Mapper\CallsignedLocalUserMapper;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Mapper\LocalEntityMapper;
@@ -26,6 +30,7 @@ use Apacheborys\SymfonyKeycloakBridgeBundle\Model\UserEntityConfig;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Security\KeycloakJwtAuthenticator;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Service\Internal\CallsignValuePrefixer;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Service\KeycloakBootstrapper;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Service\SigningKeyRefresher;
 use Override;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
@@ -40,6 +45,16 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
 
 final class KeycloakBridgeBundle extends AbstractBundle
 {
+    private const string DEFAULT_CACHE_POOL = 'cache.app';
+
+    #[Override]
+    public function build(ContainerBuilder $container): void
+    {
+        parent::build($container);
+
+        $container->addCompilerPass(new SigningKeyCachePoolPass());
+    }
+
     #[Override]
     public function configure(DefinitionConfigurator $definition): void
     {
@@ -56,9 +71,41 @@ final class KeycloakBridgeBundle extends AbstractBundle
                 ->scalarNode('http_client_service')->defaultNull()->end()
                 ->scalarNode('request_factory_service')->defaultNull()->end()
                 ->scalarNode('stream_factory_service')->defaultNull()->end()
-                ->scalarNode('cache_pool')->defaultNull()->end()
+                ->scalarNode('cache_pool')->defaultValue(self::DEFAULT_CACHE_POOL)->end()
                 ->scalarNode('logger_service')->defaultNull()->end()
                 ->integerNode('realm_list_ttl')->min(0)->defaultValue(3600)->end()
+                ->arrayNode('signing_keys')
+                    ->info('Signing-key cache for JWT verification (ADR 0008). Seconds unless noted.')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->integerNode('ttl')
+                            ->min(60)->max(86400)->defaultValue(SigningKeyCachePolicy::DEFAULT_JWKS_TTL)
+                        ->end()
+                        ->integerNode('refresh_interval')
+                            ->min(1)->max(86400)->defaultValue(SigningKeyCachePolicy::DEFAULT_REFRESH_INTERVAL)
+                        ->end()
+                        ->integerNode('stale_grace')
+                            ->min(0)->max(86400)->defaultValue(SigningKeyCachePolicy::DEFAULT_STALE_GRACE)
+                        ->end()
+                        ->integerNode('discovery_ttl')
+                            ->min(60)->max(86400)->defaultValue(SigningKeyCachePolicy::DEFAULT_DISCOVERY_TTL)
+                        ->end()
+                        ->floatNode('refresh_ahead_ratio')
+                            ->min(0.0)->max(0.5)->defaultValue(SigningKeyCachePolicy::DEFAULT_REFRESH_AHEAD_RATIO)
+                        ->end()
+                        ->integerNode('cold_start_wait_ms')
+                            ->min(0)->max(5000)->defaultValue(SigningKeyCachePolicy::DEFAULT_COLD_START_WAIT_MS)
+                        ->end()
+                        ->booleanNode('warm_up')
+                            ->info('Fetch the keys during cache:warmup / cache:clear (never fails the warm-up).')
+                            ->defaultTrue()
+                        ->end()
+                    ->end()
+                    ->validate()
+                        ->ifTrue(static fn (array $values): bool => $values['refresh_interval'] > $values['ttl'])
+                        ->thenInvalid('signing_keys.refresh_interval must not be longer than signing_keys.ttl.')
+                    ->end()
+                ->end()
                 ->arrayNode('security')
                     ->isRequired()
                     ->children()
@@ -138,6 +185,15 @@ final class KeycloakBridgeBundle extends AbstractBundle
      *  cache_pool: string|null,
      *  logger_service: string|null,
      *  realm_list_ttl: int,
+     *  signing_keys: array{
+     *      ttl: int,
+     *      refresh_interval: int,
+     *      stale_grace: int,
+     *      discovery_ttl: int,
+     *      refresh_ahead_ratio: float,
+     *      cold_start_wait_ms: int,
+     *      warm_up: bool
+     *  },
      *  security: array{
      *      allowed_issuers: list<string>,
      *      allowed_audiences: list<string>,
@@ -177,13 +233,32 @@ final class KeycloakBridgeBundle extends AbstractBundle
             ? service(serviceId: $config['stream_factory_service'])
             : service(serviceId: StreamFactoryInterface::class);
 
-        $cacheRef = is_string($config['cache_pool'])
-            ? service(serviceId: $config['cache_pool'])
-            : null;
+        // The default pool may be absent (framework cache disabled): then fall back to no pool.
+        // An explicitly configured pool must exist.
+        $cacheRef = match ($config['cache_pool']) {
+            null => null,
+            self::DEFAULT_CACHE_POOL => service(serviceId: self::DEFAULT_CACHE_POOL)->nullOnInvalid(),
+            default => service(serviceId: $config['cache_pool']),
+        };
+        $builder->setParameter('keycloak_bridge.cache_pool', $config['cache_pool']);
 
         $loggerRef = is_string($config['logger_service'])
             ? service(serviceId: $config['logger_service'])
             : null;
+
+        $signingKeys = $config['signing_keys'];
+        $services
+            ->set(id: SigningKeyCachePolicy::class)
+            ->args(
+                arguments: [
+                    $signingKeys['ttl'],
+                    $signingKeys['refresh_interval'],
+                    $signingKeys['stale_grace'],
+                    $signingKeys['discovery_ttl'],
+                    $signingKeys['refresh_ahead_ratio'],
+                    $signingKeys['cold_start_wait_ms'],
+                ]
+            );
 
         $services
             ->set(id: KeycloakClientConfig::class)
@@ -194,6 +269,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
                     $config['client_id'],
                     $config['client_secret'],
                     $config['realm_list_ttl'],
+                    service(serviceId: SigningKeyCachePolicy::class),
                 ]
             );
 
@@ -213,10 +289,35 @@ final class KeycloakBridgeBundle extends AbstractBundle
                     $requestFactoryRef,
                     $streamFactoryRef,
                     $cacheRef,
+                    $loggerRef,
+                    service(serviceId: 'clock')->nullOnInvalid(),
                 ]
             );
 
         $services->alias(id: KeycloakHttpClientInterface::class, referencedId: KeycloakHttpClient::class);
+
+        $services
+            ->set(id: SigningKeyRefresher::class)
+            ->args(arguments: [
+                service(serviceId: KeycloakHttpClientInterface::class),
+                $config['security']['allowed_issuers'],
+            ]);
+
+        $services
+            ->set(id: RefreshSigningKeysCommand::class)
+            ->args(arguments: [service(serviceId: SigningKeyRefresher::class), $config['cache_pool'] !== null])
+            ->tag(name: 'console.command');
+
+        if ($signingKeys['warm_up']) {
+            $services
+                ->set(id: SigningKeysCacheWarmer::class)
+                ->args(arguments: [
+                    service(serviceId: SigningKeyRefresher::class),
+                    $loggerRef,
+                    $config['cache_pool'] !== null,
+                ])
+                ->tag(name: 'kernel.cache_warmer');
+        }
 
         $services->set(id: KeycloakServiceFactory::class);
 
