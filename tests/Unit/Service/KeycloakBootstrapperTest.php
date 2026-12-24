@@ -5,12 +5,6 @@ declare(strict_types=1);
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Unit\Service;
 
 use Apacheborys\KeycloakPhpClient\DTO\Request\Realm\UserProfile\EnsureUserIdentifierAttributeDto;
-use Apacheborys\KeycloakPhpClient\DTO\Request\Realm\UserProfile\GetUserProfileDto;
-use Apacheborys\KeycloakPhpClient\DTO\Request\Realm\UserProfile\UpdateUserProfileAttributeDto;
-use Apacheborys\KeycloakPhpClient\DTO\Response\Realm\UserProfile\AttributeDto;
-use Apacheborys\KeycloakPhpClient\DTO\Response\Realm\UserProfile\AttributeRequiredDto;
-use Apacheborys\KeycloakPhpClient\DTO\Response\Realm\UserProfile\UserProfileDto;
-use Apacheborys\KeycloakPhpClient\Http\Test\TestKeycloakHttpClient;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakUserIdentifierAttributeServiceInterface;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Model\UserEntityConfig;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Service\KeycloakBootstrapper;
@@ -24,11 +18,9 @@ final class KeycloakBootstrapperTest extends TestCase
     public function testEnsureUserIdentifierAttributeDelegatesToServiceLayerWithResolvedRealm(): void
     {
         $serviceSpy = new CapturingUserIdentifierAttributeService();
-        $httpClient = new TestKeycloakHttpClient();
 
         $bootstrapper = new KeycloakBootstrapper(
             userIdentifierAttributeService: $serviceSpy,
-            httpClient: $httpClient,
             userEntityConfigs: [$this->buildUserEntityConfig()],
         );
 
@@ -40,7 +32,6 @@ final class KeycloakBootstrapperTest extends TestCase
         self::assertTrue($serviceSpy->capturedDto->shouldExposeInJwt());
         self::assertSame('local-user-id', $serviceSpy->capturedDto->getAttributeName());
         self::assertSame('local_user_id', $serviceSpy->capturedDto->getJwtClaimName());
-        self::assertSame([], $httpClient->getCalls());
     }
 
     public function testEnsureConfiguredAttributesDelegatesForEachAttributeThatNeedsBootstrapSync(): void
@@ -48,7 +39,6 @@ final class KeycloakBootstrapperTest extends TestCase
         $serviceSpy = new CapturingUserIdentifierAttributeService();
         $bootstrapper = new KeycloakBootstrapper(
             userIdentifierAttributeService: $serviceSpy,
-            httpClient: new TestKeycloakHttpClient(),
             userEntityConfigs: [
                 new UserEntityConfig(
                     realm: 'users-realm',
@@ -83,34 +73,11 @@ final class KeycloakBootstrapperTest extends TestCase
         );
     }
 
-    public function testEnsureUserIdentifierAttributeSynchronizesExplicitlyDisabledRequiredRule(): void
+    public function testEnsureUserIdentifierAttributeLeavesTheDeclaredRequirementToTheClientInOneCall(): void
     {
         $serviceSpy = new CapturingUserIdentifierAttributeService();
-        $httpClient = new TestKeycloakHttpClient();
-        $httpClient->queueResult(
-            method: 'getUserProfile',
-            result: new UserProfileDto(
-                attributes: [
-                    new AttributeDto(
-                        name: 'local-user-id',
-                        displayName: 'Local User Id',
-                        permissions: ['view' => ['admin', 'user'], 'edit' => ['admin', 'user']],
-                        annotations: ['inputType' => 'text'],
-                        required: new AttributeRequiredDto(
-                            roles: ['admin', 'user'],
-                        ),
-                    ),
-                ],
-            ),
-        );
-        $httpClient->queueResult(
-            method: 'updateUserProfileAttribute',
-            result: new UserProfileDto(),
-        );
-
         $bootstrapper = new KeycloakBootstrapper(
             userIdentifierAttributeService: $serviceSpy,
-            httpClient: $httpClient,
             userEntityConfigs: [
                 new UserEntityConfig(
                     realm: 'users-realm',
@@ -130,13 +97,10 @@ final class KeycloakBootstrapperTest extends TestCase
 
         $bootstrapper->ensureUserIdentifierAttribute(LocalUser::class);
 
-        $calls = $httpClient->getCalls();
-        self::assertCount(2, $calls);
-        self::assertSame('getUserProfile', $calls[0]['method']);
-        self::assertSame('updateUserProfileAttribute', $calls[1]['method']);
-        self::assertInstanceOf(GetUserProfileDto::class, $calls[0]['args'][0]);
-        self::assertInstanceOf(UpdateUserProfileAttributeDto::class, $calls[1]['args'][0]);
-        self::assertNull($calls[1]['args'][0]->getAttribute()->getRequired());
+        self::assertCount(1, $serviceSpy->calls);
+        $requirement = $serviceSpy->calls[0]['dto']->getRequirement();
+        self::assertNotNull($requirement);
+        self::assertNull($requirement->getRule());
     }
 
     public function testEnsureUserIdentifierAttributeRejectsUnknownUserEntityClass(): void
@@ -150,7 +114,6 @@ final class KeycloakBootstrapperTest extends TestCase
                 ): void {
                 }
             },
-            httpClient: new TestKeycloakHttpClient(),
             userEntityConfigs: [],
         );
 

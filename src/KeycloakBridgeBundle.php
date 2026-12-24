@@ -268,7 +268,6 @@ final class KeycloakBridgeBundle extends AbstractBundle
             ->args(
                 arguments: [
                     service(serviceId: KeycloakUserIdentifierAttributeServiceInterface::class),
-                    service(serviceId: KeycloakHttpClientInterface::class),
                     tagged_iterator(tag: 'keycloak.user_entity_config'),
                 ]
             );
