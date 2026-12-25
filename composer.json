@@ -5,7 +5,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.4",
-        "apacheborys/keycloak-php-client": "^0.3",
+        "apacheborys/keycloak-php-client": "^0.4",
         "psr/log": "^3.0",
         "symfony/config": "^7.4",
         "symfony/console": "^7.4",

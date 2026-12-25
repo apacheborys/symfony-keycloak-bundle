@@ -9,6 +9,18 @@ Design decisions behind these changes are recorded in
 [keycloak-cluster/docs/architecture](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/architecture/README.md)
 (ADR 0003–0008).
 
+## [0.4.1] — 2026-12-25
+
+### Changed
+
+- Requires `apacheborys/keycloak-php-client` **^0.4**: it works with Keycloak 26.8 (and still 26.0). The bundle does
+  not call `JwtPayload::getJti()`, whose return type changed to `string`, so its own API is unchanged.
+
+### Documentation
+
+- Keycloak 26.8+: the API client needs the default client scope `kc-admin-api`, or Admin API calls get 401
+  ([configuration](docs/configuration.md#bootstrap)).
+
 ## [0.4.0] — 2026-12-25
 
 ### Added
@@ -110,6 +122,7 @@ Design decisions behind these changes are recorded in
   administrators only, and existing attributes are reconciled on bootstrap. Run bootstrap once after
   upgrading. See [GHSA-f9cc-wgh4-rmfq](https://github.com/apacheborys/symfony-keycloak-bundle/security/advisories/GHSA-f9cc-wgh4-rmfq).
 
+[0.4.1]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.4.0...0.4.1
 [0.4.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.1.3...0.2.0

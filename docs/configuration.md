@@ -176,7 +176,8 @@ For each entity it creates the identifier attribute if missing, with its JWT cla
 other `attributes_map` entry that has `create_if_missing`, `jwt_claim_name` or `required`. It is idempotent: run it
 on every deploy, before traffic. A failing entity is reported and the others still run; the exit code is then
 non-zero. The service account needs the `realm-management` roles `manage-users`, `manage-clients` and
-`manage-realm` in the entity's realm.
+`manage-realm` in the entity's realm. On Keycloak 26.8 and later the client also needs the built-in client scope
+`kc-admin-api` as a default scope (Admin API audience); without it every Admin API call gets 401.
 
 From code, `Apacheborys\SymfonyKeycloakBridgeBundle\Service\KeycloakBootstrapper` offers the same:
 `bootstrap(App\Entity\User::class)`, or the parts `ensureUserIdentifierAttribute()` and
