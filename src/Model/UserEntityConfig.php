@@ -99,17 +99,17 @@ final readonly class UserEntityConfig
      */
     public function getUserIdentifierJwtClaimNames(): array
     {
-        return $this->getUserIdentifierAttributeConfig()->getJwtClaimSearchNames();
+        return $this->userIdentifierAttributeConfig->getJwtClaimSearchNames();
     }
 
     public function buildEnsureUserIdentifierAttributeDto(): EnsureUserIdentifierAttributeDto
     {
-        return $this->getUserIdentifierAttributeConfig()->buildEnsureAttributeDto();
+        return $this->userIdentifierAttributeConfig->buildEnsureAttributeDto();
     }
 
     public function buildBootstrapUserIdentifierAttributeDto(): EnsureUserIdentifierAttributeDto
     {
-        return $this->getUserIdentifierAttributeConfig()->buildEnsureAttributeDto(forceCreateIfMissing: true);
+        return $this->userIdentifierAttributeConfig->buildEnsureAttributeDto(forceCreateIfMissing: true);
     }
 
     /**

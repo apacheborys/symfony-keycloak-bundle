@@ -707,7 +707,7 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
      */
     private static function encodeSegment(array $data): string
     {
-        $encoded = base64_encode((string) json_encode($data, JSON_THROW_ON_ERROR));
+        $encoded = base64_encode(json_encode($data, JSON_THROW_ON_ERROR));
 
         return rtrim(strtr($encoded, '+/', '-_'), '=');
     }
@@ -741,16 +741,14 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
 
         self::assertTrue($authenticator->supports($request));
 
-        $response = $authenticator->onAuthenticationFailure(
+
+        return $authenticator->onAuthenticationFailure(
             $request,
             self::catchAuthenticationFailure(
                 authenticator: $authenticator,
                 request: $request,
             ),
         );
-
-
-        return $response;
     }
 
     private static function catchAuthenticationFailure(
