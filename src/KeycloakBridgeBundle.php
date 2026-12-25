@@ -23,7 +23,9 @@ use Apacheborys\KeycloakPhpClient\ValueObject\SigningKeyCachePolicy;
 use Apacheborys\SymfonyKeycloakBridgeBundle\CacheWarmer\SigningKeysCacheWarmer;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\BootstrapCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\RefreshSigningKeysCommand;
+use Apacheborys\SymfonyKeycloakBridgeBundle\DependencyInjection\Compiler\PasswordHasherMapPass;
 use Apacheborys\SymfonyKeycloakBridgeBundle\DependencyInjection\Compiler\SigningKeyCachePoolPass;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Password\PasswordHashExporter;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Factory\UserEntityConfigFactory;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Mapper\CallsignedLocalUserMapper;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Mapper\LocalEntityMapper;
@@ -54,6 +56,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
         parent::build($container);
 
         $container->addCompilerPass(new SigningKeyCachePoolPass());
+        $container->addCompilerPass(new PasswordHasherMapPass());
     }
 
     #[Override]
@@ -248,6 +251,10 @@ final class KeycloakBridgeBundle extends AbstractBundle
             : null;
 
         $signingKeys = $config['signing_keys'];
+        $services
+            ->set(id: PasswordHashExporter::class)
+            ->args(arguments: [[]]);
+
         $services
             ->set(id: SigningKeyCachePolicy::class)
             ->args(

@@ -9,6 +9,25 @@ Design decisions behind these changes are recorded in
 [keycloak-cluster/docs/architecture](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/architecture/README.md)
 (ADR 0003–0008).
 
+## [0.5.0] — 2026-12-25
+
+Requires keycloak-php-client 0.5.
+
+### Added
+
+- `PasswordHashExporter::export($user)` turns a Symfony user's stored password hash into a `PasswordDto` for
+  [keycloak-legacy-hash](https://github.com/apacheborys/keycloak-legacy-password-hash-provider-extension), so that
+  users keep their passwords (keycloak-cluster ADR 0011, TDD-003 §4.7).
+  - It follows the hasher configuration that SecurityBundle resolved, including `migrate_from` and the PBKDF2 and
+    SHA-512 fallbacks Symfony adds to native hashers.
+  - It throws `UnsupportedPasswordHasher` for what cannot be exported.
+  - Guide: [Moving users with their passwords](docs/migrating-passwords.md).
+
+### Changed
+
+- Requires `apacheborys/keycloak-php-client` `^0.5` (it was `^0.4`). Upgrading: also read the client's 0.5.0 notes.
+  The base64 salt changes what a salted hash import sends.
+
 ## [0.4.2] — 2026-12-25
 
 ### Added

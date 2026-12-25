@@ -37,6 +37,8 @@ Then `bin/console keycloak:bootstrap` creates the identifier attribute `external
   the signing-key cache, the services you can autowire.
 - [Security](docs/security.md): `KeycloakJwtAuthenticator` and the firewall, how the identifier claim becomes the
   Symfony user, roles, failure responses and what is logged.
+- [Moving users with their passwords](docs/migrating-passwords.md): `PasswordHashExporter` exports a Symfony user's
+  password hash for Keycloak.
 - Your own Keycloak client and its roles:
   [client setup](https://github.com/apacheborys/keycloak-php-client/blob/main/docs/keycloak-api-client-setup.md).
 
