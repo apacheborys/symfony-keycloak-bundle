@@ -48,7 +48,7 @@ final class PasswordHasherKernel extends Kernel
     #[Override]
     public function getCacheDir(): string
     {
-        return sys_get_temp_dir() . '/keycloak-bridge-test/password-hasher-' . Kernel::VERSION;
+        return TestKernel::runCacheRoot() . 'password-hasher-' . Kernel::VERSION;
     }
 
     #[Override]

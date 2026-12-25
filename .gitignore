@@ -9,3 +9,4 @@ composer.lock
 .idea/
 *.iml
 .php-cs-fixer.cache
+build/

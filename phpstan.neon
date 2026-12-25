@@ -3,6 +3,7 @@ parameters:
     paths:
         - src
         - tests
+        - scripts
     tmpDir: .phpstan.cache
     # PHPDoc types are not proof: values from tokens, configuration and Keycloak are checked at runtime.
     treatPhpDocTypesAsCertain: false
