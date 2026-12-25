@@ -1,7 +1,13 @@
 name: CI
 
 on:
-  push:
+  # Manual runs only while the account has no GitHub Actions minutes: automatic runs fail at once and leave a red
+  # mark on every push, tag and pull request. Checks run locally instead: `make test` (or scripts/ci-local.sh)
+  # in keycloak-cluster. When minutes return, add back:
+  #   pull_request:
+  #   push:
+  #     branches: [main]
+  workflow_dispatch:
 
 jobs:
   quality:
