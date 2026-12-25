@@ -9,7 +9,7 @@ Design decisions behind these changes are recorded in
 [keycloak-cluster/docs/architecture](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/architecture/README.md)
 (ADR 0003–0008).
 
-## [Unreleased]
+## [0.5.1] — 2026-12-25
 
 ### Fixed
 
