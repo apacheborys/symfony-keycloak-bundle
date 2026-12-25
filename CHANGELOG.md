@@ -13,16 +13,21 @@ Design decisions behind these changes are recorded in
 
 ### Changed
 
+- Declares what it uses: `psr/http-client`, `psr/http-factory`, `ramsey/uuid`, `symfony/cache` and
+  `symfony/password-hasher`. All of them already came in through the client or Symfony, so installs do not change.
 - `KeycloakJwtAuthenticator::supports()` no longer parses the token, and the authenticator no longer stores the raw
   and parsed token in the `_keycloak_bridge.jwt.*` request attributes (never documented). Which requests it
   supports, and how it accepts or rejects them, is unchanged.
 
 ### Changed (development only)
 
+- `composer deps:check`: `composer validate --strict`, `composer normalize --dry-run` (ergebnis/composer-normalize),
+  `composer audit` and shipmonk/composer-dependency-analyser (`composer-dependency-analyser.php`). Part of
+  `composer check` and of CI. `psr/http-message` and `symfony/filesystem`, used by tests only, are dev requirements;
+  the `php-http/discovery` plugin is not allowed to run.
 - Mutation testing with Infection for the security-critical code: `PasswordHashExporter`, the JWT authenticator and
   user, the entity mapper, the callsign prefixer (`composer test:mutation`). The floor is 92 % MSI (covered code:
   93 % at introduction) and only goes up. New tests pin the exporter to Symfony's own hasher defaults.
-
 - Line-coverage floor of 85 % (`composer test:coverage`, pcov; `scripts/check-coverage.php`). It only goes up.
 - Test kernels compile their container into a per-process directory, removed at exit: a container left by an
   earlier run skipped the extension and compiler passes, so those tests depended on what ran before.

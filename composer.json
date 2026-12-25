@@ -1,21 +1,50 @@
 {
     "name": "apacheborys/symfony-keycloak-bundle",
     "description": "Symfony bundle that bridges Keycloak PHP client into Symfony applications.",
-    "type": "symfony-bundle",
     "license": "MIT",
+    "type": "symfony-bundle",
     "require": {
         "php": "^8.4",
         "apacheborys/keycloak-php-client": "^0.5",
+        "psr/http-client": "^1.0",
+        "psr/http-factory": "^1.0",
         "psr/log": "^3.0",
+        "ramsey/uuid": "^4.7 || ^5.0",
+        "symfony/cache": "^7.4 || ^8.0",
         "symfony/config": "^7.4 || ^8.0",
         "symfony/console": "^7.4 || ^8.0",
         "symfony/dependency-injection": "^7.4 || ^8.0",
         "symfony/framework-bundle": "^7.4 || ^8.0",
+        "symfony/http-foundation": "^7.4 || ^8.0",
         "symfony/http-kernel": "^7.4 || ^8.0",
+        "symfony/password-hasher": "^7.4 || ^8.0",
         "symfony/security-core": "^7.4 || ^8.0",
-        "symfony/security-http": "^7.4 || ^8.0",
-        "symfony/http-foundation": "^7.4 || ^8.0"
+        "symfony/security-http": "^7.4 || ^8.0"
     },
+    "require-dev": {
+        "ergebnis/composer-normalize": "^2.59",
+        "friendsofphp/php-cs-fixer": "^3.95",
+        "infection/infection": "^0.35.16",
+        "nyholm/psr7": "^1.8",
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-deprecation-rules": "^2.0",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^13.5",
+        "psr/http-message": "^1.0 || ^2.0",
+        "rector/rector": "^2.9",
+        "shipmonk/composer-dependency-analyser": "^1.8",
+        "squizlabs/php_codesniffer": "^4.0",
+        "symfony/filesystem": "^7.4 || ^8.0",
+        "symfony/security-bundle": "^7.4 || ^8.0"
+    },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/apacheborys/keycloak-php-client"
+        }
+    ],
+    "prefer-stable": true,
     "autoload": {
         "psr-4": {
             "Apacheborys\\SymfonyKeycloakBridgeBundle\\": "src/"
@@ -26,32 +55,33 @@
             "Apacheborys\\SymfonyKeycloakBridgeBundle\\Tests\\": "tests/"
         }
     },
-    "require-dev": {
-        "nyholm/psr7": "^1.8",
-        "symfony/security-bundle": "^7.4 || ^8.0",
-        "phpunit/phpunit": "^13.5",
-        "phpstan/phpstan": "^2.1",
-        "rector/rector": "^2.9",
-        "squizlabs/php_codesniffer": "^4.0",
-        "phpstan/phpstan-strict-rules": "^2.0",
-        "phpstan/phpstan-deprecation-rules": "^2.0",
-        "phpstan/extension-installer": "^1.4",
-        "friendsofphp/php-cs-fixer": "^3.95",
-        "infection/infection": "^0.35.16"
-    },
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/apacheborys/keycloak-php-client"
+    "config": {
+        "allow-plugins": {
+            "ergebnis/composer-normalize": true,
+            "infection/extension-installer": false,
+            "php-http/discovery": false,
+            "phpstan/extension-installer": true
         }
-    ],
-    "prefer-stable": true,
+    },
     "scripts": {
+        "check": [
+            "@cs:check",
+            "@phpstan",
+            "@rector",
+            "@deps:check",
+            "@test"
+        ],
         "cs:check": [
             "php-cs-fixer check --show-progress=none --diff",
             "phpcs"
         ],
         "cs:fix": "php-cs-fixer fix",
+        "deps:check": [
+            "@composer validate --strict --no-check-lock",
+            "@composer normalize --dry-run --no-check-lock --no-update-lock",
+            "@composer audit",
+            "composer-dependency-analyser"
+        ],
         "phpstan": "phpstan analyse -c phpstan.neon --memory-limit=512M",
         "rector": "rector process --dry-run",
         "test": "phpunit",
@@ -59,19 +89,6 @@
             "@php -d pcov.enabled=1 vendor/bin/phpunit --coverage-clover build/coverage/clover.xml",
             "@php scripts/check-coverage.php build/coverage/clover.xml 85"
         ],
-        "test:mutation": "@php -d pcov.enabled=1 vendor/bin/infection --no-progress --show-mutations=0 --filter=src/Password/PasswordHashExporter.php,src/Security/KeycloakJwtAuthenticator.php,src/Security/KeycloakJwtUser.php,src/Mapper/LocalEntityMapper.php,src/Service/Internal/CallsignValuePrefixer.php",
-        "check": [
-            "@cs:check",
-            "@phpstan",
-            "@rector",
-            "@test"
-        ]
-    },
-    "config": {
-        "allow-plugins": {
-            "php-http/discovery": true,
-            "phpstan/extension-installer": true,
-            "infection/extension-installer": false
-        }
+        "test:mutation": "@php -d pcov.enabled=1 vendor/bin/infection --no-progress --show-mutations=0 --filter=src/Password/PasswordHashExporter.php,src/Security/KeycloakJwtAuthenticator.php,src/Security/KeycloakJwtUser.php,src/Mapper/LocalEntityMapper.php,src/Service/Internal/CallsignValuePrefixer.php"
     }
 }
