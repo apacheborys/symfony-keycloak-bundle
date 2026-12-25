@@ -9,6 +9,19 @@ Design decisions behind these changes are recorded in
 [keycloak-cluster/docs/architecture](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/architecture/README.md)
 (ADR 0003–0008).
 
+## [Unreleased]
+
+### Fixed
+
+- `UnsupportedPasswordHasher` named the user's class as a "hasher" when no hasher was configured for that class.
+  The message now names the `security.password_hashers` entry, or the user class for an unconfigured class.
+
+### Changed (development only)
+
+- Code style: PHP CS Fixer with PER-CS 2.0 (`composer cs:fix` applies it). PHP_CodeSniffer keeps the
+  120-character limit, PSR-1 and the ban on debug functions. `composer cs:check` replaces `composer phpcs`.
+- PHPUnit `^13.5` and PHP_CodeSniffer `^4.0`, as in the client.
+
 ## [0.5.1] — 2026-12-25
 
 ### Fixed

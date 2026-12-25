@@ -28,7 +28,7 @@ final class CapturingUserIdentifierAttributeService implements KeycloakUserIdent
     #[\Override]
     public function ensureUserIdentifierAttribute(
         string $realm,
-        EnsureUserIdentifierAttributeDto $dto
+        EnsureUserIdentifierAttributeDto $dto,
     ): void {
         $this->capturedRealm = $realm;
         $this->capturedDto = $dto;

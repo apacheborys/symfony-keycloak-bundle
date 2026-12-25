@@ -22,8 +22,7 @@ final readonly class MethodBasedIdentifierUser implements KeycloakUserInterface
         private bool $enabled = true,
         /** @var string[] */
         private array $roles = [],
-    ) {
-    }
+    ) {}
 
     #[Override]
     public function getId(): string

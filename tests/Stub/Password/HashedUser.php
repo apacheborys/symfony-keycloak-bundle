@@ -16,8 +16,7 @@ class HashedUser implements LegacyPasswordAuthenticatedUserInterface, PasswordHa
         private readonly ?string $password,
         private readonly ?string $salt = null,
         private readonly ?string $hasherName = null,
-    ) {
-    }
+    ) {}
 
     public function getPassword(): ?string
     {

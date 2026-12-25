@@ -38,8 +38,8 @@ jobs:
           composer install --working-dir=.github/consumer
           --no-interaction --no-scripts --no-plugins --prefer-dist
 
-      - name: PHPCS
-        run: composer phpcs
+      - name: Code style (PHP CS Fixer, PHP_CodeSniffer)
+        run: composer cs:check
 
       - name: PHPStan
         run: composer phpstan

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Mapper;
 
-use Apacheborys\KeycloakPhpClient\DTO\RoleDto;
 use Apacheborys\KeycloakPhpClient\DTO\Request\Oidc\OidcTokenRequestDto;
 use Apacheborys\KeycloakPhpClient\DTO\Request\Role\UserRolesDto;
 use Apacheborys\KeycloakPhpClient\DTO\Request\User\AttributeValueDto;
@@ -12,6 +11,7 @@ use Apacheborys\KeycloakPhpClient\DTO\Request\User\CreateUserProfileDto;
 use Apacheborys\KeycloakPhpClient\DTO\Request\User\DeleteUserDto;
 use Apacheborys\KeycloakPhpClient\DTO\Request\User\UpdateUserDto;
 use Apacheborys\KeycloakPhpClient\DTO\Request\User\UpdateUserProfileDto;
+use Apacheborys\KeycloakPhpClient\DTO\RoleDto;
 use Apacheborys\KeycloakPhpClient\Entity\KeycloakUserInterface;
 use Apacheborys\KeycloakPhpClient\Mapper\LocalKeycloakUserBridgeMapperInterface;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Model\UserEntityConfig;
@@ -59,14 +59,14 @@ final readonly class LocalEntityMapper implements LocalKeycloakUserBridgeMapperI
         return new AttributeValueDto(
             attributeName: $identifierAttributeConfig->getAttributeName(),
             attributeValue: $this->callsignValuePrefixer->prefix(
-                $identifierAttributeConfig->resolveValue($localUser)
+                $identifierAttributeConfig->resolveValue($localUser),
             ),
         );
     }
 
     #[Override]
     public function prepareLocalUserForKeycloakUserCreation(
-        KeycloakUserInterface $localUser
+        KeycloakUserInterface $localUser,
     ): CreateUserProfileDto {
         $userConfig = $this->getUserConfig(localUser: $localUser);
 
@@ -91,7 +91,7 @@ final readonly class LocalEntityMapper implements LocalKeycloakUserBridgeMapperI
     #[Override]
     public function prepareLocalUserRolesForKeycloakUserCreation(
         KeycloakUserInterface $localUser,
-        array $availableRoles
+        array $availableRoles,
     ): UserRolesDto {
         $userConfig = $this->getUserConfig(localUser: $localUser);
 
@@ -108,7 +108,7 @@ final readonly class LocalEntityMapper implements LocalKeycloakUserBridgeMapperI
     #[Override]
     public function prepareLocalUserForKeycloakLoginUser(
         KeycloakUserInterface $localUser,
-        string $plainPassword
+        string $plainPassword,
     ): OidcTokenRequestDto {
         $userConfig = $this->getUserConfig(localUser: $localUser);
 
@@ -123,7 +123,7 @@ final readonly class LocalEntityMapper implements LocalKeycloakUserBridgeMapperI
 
     #[Override]
     public function prepareLocalUserForKeycloakUserDeletion(
-        KeycloakUserInterface $localUser
+        KeycloakUserInterface $localUser,
     ): DeleteUserDto {
         $userConfig = $this->getUserConfig(localUser: $localUser);
 
@@ -137,7 +137,7 @@ final readonly class LocalEntityMapper implements LocalKeycloakUserBridgeMapperI
     #[Override]
     public function prepareLocalUserDiffForKeycloakUserUpdate(
         KeycloakUserInterface $oldUserVersion,
-        KeycloakUserInterface $newUserVersion
+        KeycloakUserInterface $newUserVersion,
     ): UpdateUserDto {
         $newUserConfig = $this->getUserConfig(localUser: $newUserVersion);
         $email = $oldUserVersion->getEmail() === $newUserVersion->getEmail()
@@ -187,7 +187,7 @@ final readonly class LocalEntityMapper implements LocalKeycloakUserBridgeMapperI
     public function prepareLocalUserRolesForKeycloakUserUpdate(
         KeycloakUserInterface $oldUserVersion,
         KeycloakUserInterface $newUserVersion,
-        array $availableRoles
+        array $availableRoles,
     ): UserRolesDto {
         $oldUserConfig = $this->getUserConfig(localUser: $oldUserVersion);
         $newUserConfig = $this->getUserConfig(localUser: $newUserVersion);
@@ -259,7 +259,7 @@ final readonly class LocalEntityMapper implements LocalKeycloakUserBridgeMapperI
                         'Role "%s" is missing in Keycloak and role.allow_creation is disabled for "%s".',
                         $roleName,
                         $userConfig->getClassName(),
-                    )
+                    ),
                 );
             }
 
@@ -274,7 +274,7 @@ final readonly class LocalEntityMapper implements LocalKeycloakUserBridgeMapperI
      */
     private function buildMappedAttributes(
         KeycloakUserInterface $localUser,
-        UserEntityConfig $userConfig
+        UserEntityConfig $userConfig,
     ): array {
         return $this->callsignValuePrefixer->prefixAttributeMap(
             $userConfig->resolveMappedAttributes(localUser: $localUser),
@@ -295,7 +295,7 @@ final readonly class LocalEntityMapper implements LocalKeycloakUserBridgeMapperI
             }
 
             $projected[] = $this->callsignValuePrefixer->prefix(
-                $userConfig->getRolePrefix() . $trimmedRoleName . $userConfig->getRoleSuffix()
+                $userConfig->getRolePrefix() . $trimmedRoleName . $userConfig->getRoleSuffix(),
             );
         }
 
@@ -352,8 +352,8 @@ final readonly class LocalEntityMapper implements LocalKeycloakUserBridgeMapperI
                     'User entity "%s" is configured to use mapper "%s", not "%s".',
                     $localUser::class,
                     $userConfig->getMapper(),
-                    self::class
-                )
+                    self::class,
+                ),
             );
         }
 

@@ -4,23 +4,22 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Unit\Security;
 
-use Apacheborys\KeycloakPhpClient\Exception\KeycloakErrorContext;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakAuthenticationException;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakAuthorizationException;
+use Apacheborys\KeycloakPhpClient\Exception\KeycloakErrorContext;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakInvalidResponseException;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakRateLimitException;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakServerException;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakTransportException;
-use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtVerificationServiceInterface;
+use Apacheborys\KeycloakPhpClient\Service\Internal\LocalUserMapperResolver;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtAcceptanceServiceInterface;
-use Apacheborys\KeycloakPhpClient\Service\KeycloakService;
-use Apacheborys\KeycloakPhpClient\Service\KeycloakUserManagementServiceInterface;
-use Apacheborys\KeycloakPhpClient\Service\KeycloakRoleManagementServiceInterface;
-use Apacheborys\KeycloakPhpClient\Service\KeycloakUserIdentifierAttributeServiceInterface;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtVerificationServiceInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakOidcAuthenticationServiceInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakRealmServiceInterface;
-use Apacheborys\KeycloakPhpClient\Service\Internal\LocalUserMapperResolver;
-use PHPUnit\Framework\Attributes\DataProvider;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakRoleManagementServiceInterface;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakService;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakUserIdentifierAttributeServiceInterface;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakUserManagementServiceInterface;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Model\UserEntityConfig;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Security\Exception\KeycloakJwtAuthenticationException;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Security\KeycloakJwtAuthenticator;
@@ -28,6 +27,7 @@ use Apacheborys\SymfonyKeycloakBridgeBundle\Security\KeycloakJwtUser;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Service\Internal\CallsignValuePrefixer;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\InMemoryLogger;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\LocalUser;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
@@ -608,12 +608,10 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
     ): KeycloakJwtAuthenticator {
         return new KeycloakJwtAuthenticator(
             jwtAcceptanceService: $acceptanceService ?? new readonly class ($verificationResult) implements
-                KeycloakJwtAcceptanceServiceInterface
-            {
+                KeycloakJwtAcceptanceServiceInterface {
                 public function __construct(
                     private bool|\Throwable $verificationResult,
-                ) {
-                }
+                ) {}
 
                 /**
                  * @param list<string> $allowedIssuers
@@ -740,7 +738,6 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
         )]);
 
         self::assertTrue($authenticator->supports($request));
-
 
         return $authenticator->onAuthenticationFailure(
             $request,

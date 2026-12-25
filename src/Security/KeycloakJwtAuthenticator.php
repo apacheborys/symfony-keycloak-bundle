@@ -144,7 +144,7 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
         return new SelfValidatingPassport(
             new UserBadge(
                 userIdentifier: $userIdentifier,
-                userLoader: static fn (string $_): KeycloakJwtUser => new KeycloakJwtUser(
+                userLoader: static fn(string $_): KeycloakJwtUser => new KeycloakJwtUser(
                     userIdentifier: $userIdentifier,
                     roles: $roles,
                     rawToken: $rawJwt,

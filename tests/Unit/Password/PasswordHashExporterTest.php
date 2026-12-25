@@ -119,7 +119,7 @@ final class PasswordHashExporterTest extends TestCase
     public function testUnsupported(array $hashers, PasswordAuthenticatedUserInterface $user, string $reason): void
     {
         $this->expectException(UnsupportedPasswordHasher::class);
-        $this->expectExceptionMessage($reason);
+        $this->expectExceptionMessageIsOrContains($reason);
 
         $this->exporter($hashers)->export($user);
     }

@@ -22,8 +22,7 @@ final readonly class SigningKeyRefresher
     public function __construct(
         private KeycloakHttpClientInterface $httpClient,
         private array $allowedIssuers,
-    ) {
-    }
+    ) {}
 
     /**
      * @return list<string> realm names found in the allowed issuers (`.../realms/{name}`), without duplicates

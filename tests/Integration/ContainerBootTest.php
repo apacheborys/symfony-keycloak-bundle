@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Integration;
 
 use Apacheborys\KeycloakPhpClient\DTO\RoleDto;
-use Apacheborys\KeycloakPhpClient\Service\KeycloakServiceInterface;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClientInterface;
-use Apacheborys\KeycloakPhpClient\Service\KeycloakService;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtAcceptanceServiceInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtVerificationService;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtVerificationServiceInterface;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakService;
+use Apacheborys\KeycloakPhpClient\Service\KeycloakServiceInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakUserIdentifierAttributeServiceInterface;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Mapper\LocalEntityMapper;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Model\UserEntityConfig;
@@ -22,8 +22,8 @@ use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\InMemoryLogger;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\LocalUser;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\Mapper\CustomMappedUserMapper;
 use Override;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Ramsey\Uuid\Uuid;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Throwable;
 
@@ -39,7 +39,7 @@ final class ContainerBootTest extends KernelTestCase
         $this->previousExceptionHandler = set_exception_handler(
             static function (Throwable $exception): never {
                 throw $exception;
-            }
+            },
         );
         restore_exception_handler();
         parent::setUp();
@@ -158,7 +158,7 @@ final class ContainerBootTest extends KernelTestCase
                 'local-user-id' => ['bridge.58f5b67f-bcf4-4d12-86a3-a54f7704f326'],
                 'profile-first-name' => ['bridge.Local'],
             ],
-            $dto->getAttributes()
+            $dto->getAttributes(),
         );
 
         $rolesDto = $mapper->prepareLocalUserRolesForKeycloakUserCreation(
@@ -166,13 +166,13 @@ final class ContainerBootTest extends KernelTestCase
             [
                 new RoleDto(
                     name: 'bridge.payment.ROLE_USER.svc',
-                    id: Uuid::fromString('a7d9fd61-1f20-4d69-9f8f-af72784b9a02')
+                    id: Uuid::fromString('a7d9fd61-1f20-4d69-9f8f-af72784b9a02'),
                 ),
                 new RoleDto(
                     name: 'bridge.payment.ROLE_ADMIN.svc',
-                    id: Uuid::fromString('7ae8eba6-f101-45a5-9f9e-a77032410cc5')
+                    id: Uuid::fromString('7ae8eba6-f101-45a5-9f9e-a77032410cc5'),
                 ),
-            ]
+            ],
         );
 
         self::assertSame('users-realm', $rolesDto->getRealm());
@@ -254,14 +254,14 @@ final class ContainerBootTest extends KernelTestCase
         );
         self::assertSame(
             'local-user-id',
-            $userEntityConfig->buildEnsureUserIdentifierAttributeDto()->getAttributeName()
+            $userEntityConfig->buildEnsureUserIdentifierAttributeDto()->getAttributeName(),
         );
         self::assertSame(
             [
                 'local-user-id' => '58f5b67f-bcf4-4d12-86a3-a54f7704f326',
                 'profile-first-name' => 'Local',
             ],
-            $userEntityConfig->resolveMappedAttributes(new LocalUser())
+            $userEntityConfig->resolveMappedAttributes(new LocalUser()),
         );
     }
 
@@ -360,7 +360,7 @@ final class ContainerBootTest extends KernelTestCase
                 'local-user-id' => ['bridge.58f5b67f-bcf4-4d12-86a3-a54f7704f326'],
                 'profile-first-name' => ['bridge.After'],
             ],
-            $dto->getProfile()->getAttributes()
+            $dto->getProfile()->getAttributes(),
         );
 
         $rolesDto = $mapper->prepareLocalUserRolesForKeycloakUserUpdate(
@@ -369,11 +369,11 @@ final class ContainerBootTest extends KernelTestCase
             availableRoles: [
                 new RoleDto(
                     name: 'bridge.payment.ROLE_USER.svc',
-                    id: Uuid::fromString('ebec7392-12ea-4d6a-b55a-6d17644f17c2')
+                    id: Uuid::fromString('ebec7392-12ea-4d6a-b55a-6d17644f17c2'),
                 ),
                 new RoleDto(
                     name: 'bridge.payment.ROLE_ADMIN.svc',
-                    id: Uuid::fromString('2af3f4de-0251-4be3-9f33-ce4f3ce69a01')
+                    id: Uuid::fromString('2af3f4de-0251-4be3-9f33-ce4f3ce69a01'),
                 ),
             ],
         );

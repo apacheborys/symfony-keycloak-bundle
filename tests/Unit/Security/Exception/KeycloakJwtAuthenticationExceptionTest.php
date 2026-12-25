@@ -32,7 +32,7 @@ final class KeycloakJwtAuthenticationExceptionTest extends TestCase
     public function testMalformedTokenFactoryReturnsSafeAuthenticationFailure(): void
     {
         $previous = new \RuntimeException(
-            'Authorization: Bearer header.payload.signature access_token=secret refresh_token=secret'
+            'Authorization: Bearer header.payload.signature access_token=secret refresh_token=secret',
         );
         $exception = KeycloakJwtAuthenticationException::malformedToken(previous: $previous);
 

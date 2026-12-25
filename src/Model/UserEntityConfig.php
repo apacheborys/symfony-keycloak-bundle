@@ -39,7 +39,7 @@ final readonly class UserEntityConfig
     ) {
         if (!class_exists($className)) {
             throw new InvalidArgumentException(
-                sprintf('Configured user entity class "%s" does not exist.', $className)
+                sprintf('Configured user entity class "%s" does not exist.', $className),
             );
         }
 
@@ -160,7 +160,7 @@ final readonly class UserEntityConfig
                         'Configured attribute property "%s" is duplicated for "%s".',
                         $property,
                         $this->className,
-                    )
+                    ),
                 );
             }
             $seenProperties[$property] = true;
@@ -172,7 +172,7 @@ final readonly class UserEntityConfig
                         'Configured Keycloak attribute name "%s" is duplicated for "%s".',
                         $attributeName,
                         $this->className,
-                    )
+                    ),
                 );
             }
             $seenAttributeNames[$attributeName] = true;
@@ -190,7 +190,7 @@ final readonly class UserEntityConfig
                     'Configured identifier mapping for "%s" must use attribute property "%s".',
                     $this->className,
                     UserEntityAttributeConfig::LOCAL_USER_ID_PROPERTY,
-                )
+                ),
             );
         }
 
@@ -225,7 +225,7 @@ final readonly class UserEntityConfig
 
             $attributesMap[$index]['attribute_name'] ??= $this->getDefaultUserIdentifierAttributeName();
             $attributesMap[$index]['jwt_claim_name'] ??= $this->buildDefaultJwtClaimName(
-                attributeName: $attributesMap[$index]['attribute_name']
+                attributeName: $attributesMap[$index]['attribute_name'],
             );
 
             return $attributesMap;
@@ -237,7 +237,7 @@ final readonly class UserEntityConfig
                 'property' => UserEntityAttributeConfig::LOCAL_USER_ID_PROPERTY,
                 'attribute_name' => $this->getDefaultUserIdentifierAttributeName(),
                 'jwt_claim_name' => $this->buildDefaultJwtClaimName(
-                    attributeName: $this->getDefaultUserIdentifierAttributeName()
+                    attributeName: $this->getDefaultUserIdentifierAttributeName(),
                 ),
                 'create_if_missing' => false,
                 'required' => null,

@@ -12,8 +12,20 @@ use RuntimeException;
  */
 final class UnsupportedPasswordHasher extends RuntimeException
 {
-    public static function because(string $hasher, string $reason): self
+    /**
+     * @param string $hasherKey the key in security.password_hashers: a hasher name or a user class
+     */
+    public static function because(string $hasherKey, string $reason): self
     {
-        return new self(sprintf('Cannot export the password hash of hasher "%s": %s.', $hasher, $reason));
+        return new self(sprintf(
+            'Cannot export the password hash (security.password_hashers entry "%s"): %s.',
+            $hasherKey,
+            $reason,
+        ));
+    }
+
+    public static function forUserClass(string $userClass, string $reason): self
+    {
+        return new self(sprintf('Cannot export the password hash of a "%s" user: %s.', $userClass, $reason));
     }
 }

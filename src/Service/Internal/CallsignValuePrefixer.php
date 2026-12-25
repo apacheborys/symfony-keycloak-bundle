@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Service\Internal;
 
-use Apacheborys\KeycloakPhpClient\DTO\RoleDto;
 use Apacheborys\KeycloakPhpClient\DTO\Request\User\AttributeValueDto;
+use Apacheborys\KeycloakPhpClient\DTO\RoleDto;
 use InvalidArgumentException;
 use Ramsey\Uuid\UuidInterface;
 
@@ -86,9 +86,9 @@ final readonly class CallsignValuePrefixer
         }
 
         return array_map(
-            fn (RoleDto $role): RoleDto => $this->mapRoleName(
+            fn(RoleDto $role): RoleDto => $this->mapRoleName(
                 role: $role,
-                transformer: fn (string $roleName): string => $this->prefix($roleName),
+                transformer: fn(string $roleName): string => $this->prefix($roleName),
             ),
             $roles,
         );
@@ -101,9 +101,9 @@ final readonly class CallsignValuePrefixer
     public function stripRoles(array $roles): array
     {
         return array_map(
-            fn (RoleDto $role): RoleDto => $this->mapRoleName(
+            fn(RoleDto $role): RoleDto => $this->mapRoleName(
                 role: $role,
-                transformer: fn (string $roleName): string => $this->strip($roleName),
+                transformer: fn(string $roleName): string => $this->strip($roleName),
             ),
             $roles,
         );

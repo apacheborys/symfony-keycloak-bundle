@@ -64,7 +64,9 @@ final class UserEntityConfigTest extends TestCase
     public function testRejectsUnknownConfiguredAttributeProperty(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Configured attribute property "unknownIdentifierField" was not found on');
+        $this->expectExceptionMessageIsOrContains(
+            'Configured attribute property "unknownIdentifierField" was not found on',
+        );
 
         new UserEntityConfig(
             realm: 'users-realm',
@@ -168,7 +170,7 @@ final class UserEntityConfigTest extends TestCase
     public function testRejectsDuplicatedAttributeProperty(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('Configured attribute property "id" is duplicated');
+        $this->expectExceptionMessageIsOrContains('Configured attribute property "id" is duplicated');
 
         new UserEntityConfig(
             realm: 'users-realm',
