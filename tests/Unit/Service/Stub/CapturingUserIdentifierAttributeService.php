@@ -18,6 +18,13 @@ final class CapturingUserIdentifierAttributeService implements KeycloakUserIdent
 
     public ?EnsureUserIdentifierAttributeDto $capturedDto = null;
 
+    /**
+     * Realms whose calls throw, to simulate a realm the service account cannot manage.
+     *
+     * @var list<string>
+     */
+    public array $failingRealms = [];
+
     #[\Override]
     public function ensureUserIdentifierAttribute(
         string $realm,
@@ -29,5 +36,9 @@ final class CapturingUserIdentifierAttributeService implements KeycloakUserIdent
             'realm' => $realm,
             'dto' => $dto,
         ];
+
+        if (in_array($realm, $this->failingRealms, true)) {
+            throw new \RuntimeException(sprintf('HTTP 403 in realm "%s"', $realm));
+        }
     }
 }

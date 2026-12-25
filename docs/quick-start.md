@@ -70,7 +70,13 @@ flowchart TD
 The bridge does not call Keycloak bootstrap operations automatically.
 This is deliberate: Keycloak schema and protocol-mapper changes should be explicit.
 
-The usual pattern is to run this once during deployment, migration, or bootstrap.
+Run it on deploy, before traffic. It is idempotent:
+
+```bash
+bin/console keycloak:bootstrap
+```
+
+It bootstraps every configured user entity. To do the same from your own code:
 
 ```php
 <?php
@@ -91,7 +97,7 @@ final readonly class KeycloakSetup
 
     public function bootstrap(): void
     {
-        $this->keycloakBootstrapper->ensureUserIdentifierAttribute(User::class);
+        $this->keycloakBootstrapper->bootstrap(User::class);
     }
 }
 ```
@@ -104,12 +110,7 @@ Notes:
 - the actual value written into that Keycloak attribute and JWT claim is `callsign.<local-id>`
 - if you customized identifier mapping through `attributes_map` with `property: 'id'`, the bootstrapper uses that configuration too
 
-If you configured extra `attributes_map` entries with `create_if_missing`,
-`jwt_claim_name`, or `required`, bootstrap all of them explicitly:
-
-```php
-$this->keycloakBootstrapper->ensureConfiguredAttributes(User::class);
-```
+- extra `attributes_map` entries with `create_if_missing`, `jwt_claim_name`, or `required` are bootstrapped too
 
 ## 3. Create, Update, and Delete Users
 
@@ -172,7 +173,7 @@ sequenceDiagram
     participant Client as keycloak-php-client
     participant KC as Keycloak
 
-    App->>Bootstrap: ensureUserIdentifierAttribute(User::class)
+    App->>Bootstrap: bootstrap(User::class) or bin/console keycloak:bootstrap
     Bootstrap->>KC: create/update user-profile attribute + JWT mapper
 
     App->>Client: createUser(user, password)

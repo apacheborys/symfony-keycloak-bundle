@@ -33,6 +33,41 @@ final readonly class KeycloakBootstrapper
     }
 
     /**
+     * The configured user entities, in configuration order.
+     *
+     * @return list<class-string>
+     */
+    public function userEntityClasses(): array
+    {
+        return array_keys($this->userEntityConfigs);
+    }
+
+    /**
+     * Everything bootstrap does for one user entity: the identifier attribute (created if missing) and its
+     * JWT claim mapper, then every other `attributes_map` entry that needs syncing. Idempotent.
+     *
+     * @param class-string $userEntityClass
+     */
+    public function bootstrap(string $userEntityClass): void
+    {
+        $userEntityConfig = $this->getUserEntityConfig(userEntityClass: $userEntityClass);
+        $identifier = $userEntityConfig->getUserIdentifierAttributeConfig();
+
+        $this->ensureUserIdentifierAttribute(userEntityClass: $userEntityClass);
+
+        foreach ($userEntityConfig->getAttributeConfigs() as $attributeConfig) {
+            if (
+                !$attributeConfig->requiresBootstrapSync()
+                || $attributeConfig->getAttributeName() === $identifier->getAttributeName()
+            ) {
+                continue;
+            }
+
+            $this->ensureAttribute(realm: $userEntityConfig->getRealm(), attributeConfig: $attributeConfig);
+        }
+    }
+
+    /**
      * @param class-string $userEntityClass
      */
     public function ensureUserIdentifierAttribute(string $userEntityClass): void

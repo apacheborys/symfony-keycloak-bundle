@@ -21,6 +21,7 @@ use Apacheborys\KeycloakPhpClient\Service\KeycloakUserManagementServiceInterface
 use Apacheborys\KeycloakPhpClient\ValueObject\KeycloakClientConfig;
 use Apacheborys\KeycloakPhpClient\ValueObject\SigningKeyCachePolicy;
 use Apacheborys\SymfonyKeycloakBridgeBundle\CacheWarmer\SigningKeysCacheWarmer;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Command\BootstrapCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\RefreshSigningKeysCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\DependencyInjection\Compiler\SigningKeyCachePoolPass;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Factory\UserEntityConfigFactory;
@@ -374,6 +375,11 @@ final class KeycloakBridgeBundle extends AbstractBundle
             );
 
         $services->alias(id: 'keycloak.bootstrapper', referencedId: KeycloakBootstrapper::class);
+
+        $services
+            ->set(id: BootstrapCommand::class)
+            ->args(arguments: [service(serviceId: KeycloakBootstrapper::class)])
+            ->tag(name: 'console.command');
 
         if ($config['user_entities'] === []) {
             return;

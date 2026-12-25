@@ -24,6 +24,8 @@ User mapping defaults can be inferred:
 - the default mapper projects that identifier into Keycloak attributes through that `callsign`
 - the same identifier is expected in JWT payload automatically
 - custom attribute mapping, role projection, and custom mappers stay opt-in
+- `bin/console keycloak:bootstrap` creates or reconciles the Keycloak attributes and JWT mappers of every configured
+  user entity; run it on deploy (idempotent)
 - Keycloak signing keys are cached in `cache.app`, warmed up by `cache:warmup` / `cache:clear`, and can be refreshed
   by cron with `bin/console keycloak:signing-keys:refresh` (see [`signing_keys`](docs/configuration.md#signing_keys))
 
@@ -171,8 +173,8 @@ technical verifier and does not apply the application's issuer/audience allowlis
 ## Design Notes
 
 - The bundle does not mutate Keycloak realm configuration automatically during `createUser()`, `updateUser()`, or `loginUser()`.
-- Keycloak profile attribute bootstrap is an explicit application concern via `KeycloakBootstrapper`.
-- Use `ensureUserIdentifierAttribute()` for the minimal happy path, or `ensureConfiguredAttributes()` when you want the whole `attributes_map` to be synchronized explicitly.
+- Keycloak profile attribute bootstrap is explicit: run `bin/console keycloak:bootstrap` (all configured user entities, or
+  `--entity='App\Entity\User'`), or call `KeycloakBootstrapper::bootstrap()` from your own code.
 - The default mapper is intentionally conservative; if your app needs different login or projection rules, switch the entity to a custom mapper.
 - Changes and upgrade notes: [`CHANGELOG.md`](CHANGELOG.md). Architecture decisions (ADRs) for this bundle and the client: [keycloak-cluster/docs/architecture](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/architecture/README.md).
 
