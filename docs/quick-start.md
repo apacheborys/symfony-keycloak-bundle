@@ -18,6 +18,34 @@ The idea is:
   `Psr\Http\Message\RequestFactoryInterface`,
   `Psr\Http\Message\StreamFactoryInterface`
 
+## 0. Install
+
+Requires PHP 8.4 or newer (tested on 8.4, 8.5 and 8.6) and `keycloak-php-client` ^0.4.
+
+Neither package is on Packagist yet. Add both VCS repositories to the application's `composer.json` before
+installing: Composer does not inherit repository definitions from dependencies. `no-api` makes Composer clone over
+HTTPS instead of calling the GitHub API, which fails without a GitHub token.
+
+```bash
+composer config repositories.keycloak-php-client '{"type": "vcs", "url": "https://github.com/apacheborys/keycloak-php-client", "no-api": true}'
+composer config repositories.symfony-keycloak-bundle '{"type": "vcs", "url": "https://github.com/apacheborys/symfony-keycloak-bundle", "no-api": true}'
+composer require apacheborys/symfony-keycloak-bundle symfony/http-client nyholm/psr7
+```
+
+Both packages use stable tags; `minimum-stability: stable` is supported. `symfony/http-client` and `nyholm/psr7`
+provide the PSR-18 client and the PSR-17 factories (see Prerequisites); skip them if your application already has
+both.
+
+Enable the bundle:
+
+```php
+// config/bundles.php
+return [
+    // ...
+    Apacheborys\SymfonyKeycloakBridgeBundle\KeycloakBridgeBundle::class => ['all' => true],
+];
+```
+
 ## 1. Minimal Bundle Config
 
 ```yaml

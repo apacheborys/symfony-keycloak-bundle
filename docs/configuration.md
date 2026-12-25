@@ -179,6 +179,9 @@ non-zero. The service account needs the `realm-management` roles `manage-users`,
 `manage-realm` in the entity's realm. On Keycloak 26.8 and later the client also needs the built-in client scope
 `kc-admin-api` as a default scope (Admin API audience); without it every Admin API call gets 401.
 
+The bundle never changes the realm configuration on its own: `createUser()`, `updateUser()` and `loginUser()` do
+not touch the user profile or the mappers. Only bootstrap does.
+
 From code, `Apacheborys\SymfonyKeycloakBridgeBundle\Service\KeycloakBootstrapper` offers the same:
 `bootstrap(App\Entity\User::class)`, or the parts `ensureUserIdentifierAttribute()` and
 `ensureConfiguredAttributes()`.
@@ -334,6 +337,9 @@ With that config:
 
 ## Custom Mapper
 
+The default mapper is intentionally conservative. If your application needs different login or projection rules,
+switch the entity to a custom mapper.
+
 If the default login, attribute projection, or role projection rules do not fit your app, switch one entity to a custom mapper.
 
 ```yaml
@@ -379,3 +385,23 @@ Stay with the minimal config if:
 - you do not need extra JWT claims beyond the identifier
 
 Move to `attributes_map` or a custom mapper only when your application actually needs it.
+
+## Services
+
+You can autowire these interfaces directly:
+
+- `Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClientInterface`
+- `Apacheborys\KeycloakPhpClient\Service\KeycloakServiceInterface`
+- `Apacheborys\KeycloakPhpClient\Service\KeycloakJwtAcceptanceServiceInterface`
+- `Apacheborys\KeycloakPhpClient\Service\KeycloakJwtVerificationServiceInterface`
+- `Apacheborys\KeycloakPhpClient\Service\KeycloakOidcAuthenticationServiceInterface`
+- `Apacheborys\KeycloakPhpClient\Service\KeycloakUserIdentifierAttributeServiceInterface`
+- `Apacheborys\KeycloakPhpClient\Service\KeycloakUserManagementServiceInterface`
+- `Apacheborys\KeycloakPhpClient\Service\KeycloakRealmServiceInterface`
+- `Apacheborys\SymfonyKeycloakBridgeBundle\Security\KeycloakJwtAuthenticator`
+- `Apacheborys\SymfonyKeycloakBridgeBundle\Service\KeycloakBootstrapper`
+
+`KeycloakJwtAcceptanceServiceInterface` resolves to `KeycloakService` and requires
+`verifyJwt($jwt, $allowedIssuers, $allowedAudiences)`. The authenticator uses this contract.
+`KeycloakJwtVerificationServiceInterface` resolves to the separate technical verifier and does not apply the
+application's issuer/audience allowlists.
