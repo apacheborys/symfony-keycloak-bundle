@@ -1,6 +1,16 @@
 parameters:
-    level: 9
+    level: max
     paths:
         - src
         - tests
     tmpDir: .phpstan.cache
+    # PHPDoc types are not proof: values from tokens, configuration and Keycloak are checked at runtime.
+    treatPhpDocTypesAsCertain: false
+    ignoreErrors:
+        -
+            # Symfony 8.1 deprecates HttpKernel's BundleInterface in KernelInterface::registerBundles(); its
+            # replacement does not exist on Symfony 7.4, which the bundle still supports.
+            identifier: return.deprecatedInterface
+            path: tests/Kernel/*
+            # Reported only on Symfony 8.1+; CI also runs Symfony 7.4.
+            reportUnmatched: false

@@ -11,7 +11,7 @@ use Stringable;
 final class InMemoryLogger extends AbstractLogger
 {
     /**
-     * @var list<array{level: mixed, message: string, context: array<string, mixed>}>
+     * @var list<array{level: mixed, message: string, context: array<mixed>}>
      */
     public array $records = [];
 

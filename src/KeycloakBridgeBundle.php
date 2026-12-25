@@ -46,6 +46,51 @@ use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
+/**
+ * @phpstan-type BridgeConfig array{
+ *  base_url: string,
+ *  client_realm: string,
+ *  client_id: string,
+ *  client_secret: string,
+ *  callsign: string,
+ *  http_client_service: string|null,
+ *  request_factory_service: string|null,
+ *  stream_factory_service: string|null,
+ *  cache_pool: string|null,
+ *  logger_service: string|null,
+ *  realm_list_ttl: int,
+ *  signing_keys: array{
+ *      ttl: int,
+ *      refresh_interval: int,
+ *      stale_grace: int,
+ *      discovery_ttl: int,
+ *      refresh_ahead_ratio: float,
+ *      cold_start_wait_ms: int,
+ *      warm_up: bool
+ *  },
+ *  security: array{
+ *      allowed_issuers: list<string>,
+ *      allowed_audiences: list<string>,
+ *      expose_infrastructure_failure_status: bool
+ *  },
+ *  user_entities: array<string, array{
+ *      realm: string,
+ *      attributes_map: list<array{
+ *          property: string,
+ *          attribute_name: string|null,
+ *          jwt_claim_name: string|null,
+ *          create_if_missing: bool,
+ *          required: array{roles?: list<string>, scopes?: list<string>}|bool|null
+ *      }>,
+ *      role: array{
+ *          allow_creation: bool,
+ *          prefix: string,
+ *          suffix: string
+ *      },
+ *      mapper: string
+ *  }>
+ * }
+ */
 final class KeycloakBridgeBundle extends AbstractBundle
 {
     private const string DEFAULT_CACHE_POOL = 'cache.app';
@@ -177,53 +222,12 @@ final class KeycloakBridgeBundle extends AbstractBundle
     }
 
     /**
-     * @param array{
-     *  base_url: string,
-     *  client_realm: string,
-     *  client_id: string,
-     *  client_secret: string,
-     *  callsign: string,
-     *  http_client_service: string|null,
-     *  request_factory_service: string|null,
-     *  stream_factory_service: string|null,
-     *  cache_pool: string|null,
-     *  logger_service: string|null,
-     *  realm_list_ttl: int,
-     *  signing_keys: array{
-     *      ttl: int,
-     *      refresh_interval: int,
-     *      stale_grace: int,
-     *      discovery_ttl: int,
-     *      refresh_ahead_ratio: float,
-     *      cold_start_wait_ms: int,
-     *      warm_up: bool
-     *  },
-     *  security: array{
-     *      allowed_issuers: list<string>,
-     *      allowed_audiences: list<string>,
-     *      expose_infrastructure_failure_status: bool
-     *  },
-     *  user_entities: array<string, array{
-     *      realm: string,
-     *      attributes_map: list<array{
-     *          property: string,
-     *          attribute_name: string|null,
-     *          jwt_claim_name: string|null,
-     *          create_if_missing: bool,
-     *          required: array{roles?: list<string>, scopes?: list<string>}|bool|null
-     *      }>,
-     *      role: array{
-     *          allow_creation: bool,
-     *          prefix: string,
-     *          suffix: string
-     *      },
-     *      mapper: string
-     *  }>
-     * } $config
+     * @param array<mixed> $config the processed configuration, shaped as BridgeConfig
      */
     #[Override]
     public function loadExtension(array $config, ContainerConfigurator $container, ContainerBuilder $builder): void
     {
+        /** @var BridgeConfig $config the Config component validated it against configure() */
         $services = $container->services();
         $httpClientRef = is_string($config['http_client_service'])
             ? service(serviceId: $config['http_client_service'])

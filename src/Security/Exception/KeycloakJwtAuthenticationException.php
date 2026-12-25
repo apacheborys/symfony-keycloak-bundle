@@ -169,18 +169,19 @@ final class KeycloakJwtAuthenticationException extends AuthenticationException
     }
 
     /**
-     * @param array{0: string, 1: string, 2: int, 3: array<mixed>} $data
+     * @param array<mixed> $data what __serialize() wrote
      */
     #[Override]
     public function __unserialize(array $data): void
     {
-        [
-            $this->messageKey,
-            $this->reasonCode,
-            $this->statusCode,
-            $parentData,
-        ] = $data;
+        [$messageKey, $reasonCode, $statusCode, $parentData] = $data + [null, null, null, null];
+        if (!is_string($messageKey) || !is_string($reasonCode) || !is_int($statusCode) || !is_array($parentData)) {
+            throw new \UnexpectedValueException('Malformed serialized KeycloakJwtAuthenticationException.');
+        }
 
+        $this->messageKey = $messageKey;
+        $this->reasonCode = $reasonCode;
+        $this->statusCode = $statusCode;
         parent::__unserialize($parentData);
     }
 }

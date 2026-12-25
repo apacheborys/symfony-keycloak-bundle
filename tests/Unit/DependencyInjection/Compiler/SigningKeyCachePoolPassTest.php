@@ -35,7 +35,7 @@ final class SigningKeyCachePoolPassTest extends TestCase
 
         (new SigningKeyCachePoolPass())->process($container);
 
-        $log = implode("\n", $container->getCompiler()->getLog());
+        $log = self::compilerLog($container);
         self::assertSame($warns, str_contains($log, SigningKeyCachePoolPass::WARNING));
     }
 
@@ -48,7 +48,7 @@ final class SigningKeyCachePoolPassTest extends TestCase
 
         (new SigningKeyCachePoolPass())->process($container);
 
-        $log = implode("\n", $container->getCompiler()->getLog());
+        $log = self::compilerLog($container);
         self::assertStringContainsString(SigningKeyCachePoolPass::APCU_WARNING, $log);
         self::assertStringNotContainsString(SigningKeyCachePoolPass::WARNING, $log);
     }
@@ -63,5 +63,10 @@ final class SigningKeyCachePoolPassTest extends TestCase
         (new SigningKeyCachePoolPass())->process($container);
 
         self::assertSame([], $container->getCompiler()->getLog());
+    }
+
+    private static function compilerLog(ContainerBuilder $container): string
+    {
+        return implode("\n", array_filter($container->getCompiler()->getLog(), is_string(...)));
     }
 }

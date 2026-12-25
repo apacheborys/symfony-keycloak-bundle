@@ -559,12 +559,12 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
         $verification = $this->createMock(KeycloakJwtVerificationServiceInterface::class);
         $verification->expects($accepted ? self::once() : self::never())->method('verifyJwt')->willReturn(true);
         $service = new KeycloakService(
-            userManagementService: $this->createStub(KeycloakUserManagementServiceInterface::class),
-            roleManagementService: $this->createStub(KeycloakRoleManagementServiceInterface::class),
-            userIdentifierAttributeService: $this->createStub(KeycloakUserIdentifierAttributeServiceInterface::class),
-            oidcAuthenticationService: $this->createStub(KeycloakOidcAuthenticationServiceInterface::class),
+            userManagementService: self::createStub(KeycloakUserManagementServiceInterface::class),
+            roleManagementService: self::createStub(KeycloakRoleManagementServiceInterface::class),
+            userIdentifierAttributeService: self::createStub(KeycloakUserIdentifierAttributeServiceInterface::class),
+            oidcAuthenticationService: self::createStub(KeycloakOidcAuthenticationServiceInterface::class),
             jwtVerificationService: $verification,
-            realmService: $this->createStub(KeycloakRealmServiceInterface::class),
+            realmService: self::createStub(KeycloakRealmServiceInterface::class),
             mapperResolver: new LocalUserMapperResolver([]),
         );
         $authenticator = $this->createAuthenticator(true, acceptanceService: $service);

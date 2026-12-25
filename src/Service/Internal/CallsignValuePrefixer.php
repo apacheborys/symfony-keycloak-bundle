@@ -129,6 +129,9 @@ final readonly class CallsignValuePrefixer
         return $this->prefix((string) $attributeValue);
     }
 
+    /**
+     * @param callable(string): string $transformer
+     */
     private function mapRoleName(RoleDto $role, callable $transformer): RoleDto
     {
         return new RoleDto(

@@ -76,7 +76,7 @@ final class SigningKeysConfigurationTest extends TestCase
 
     /**
      * @param array<string, mixed> $overrides
-     * @return array<string, mixed>
+     * @return array<mixed>
      */
     private static function process(array $overrides): array
     {
