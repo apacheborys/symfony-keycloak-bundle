@@ -22,6 +22,7 @@ use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\InMemoryLogger;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\LocalUser;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\Mapper\CustomMappedUserMapper;
 use Override;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Ramsey\Uuid\Uuid;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Throwable;
@@ -89,6 +90,13 @@ final class ContainerBootTest extends KernelTestCase
         self::assertTrue($container->has(KeycloakBootstrapper::class));
         self::assertInstanceOf(KeycloakJwtAuthenticator::class, $container->get(KeycloakJwtAuthenticator::class));
         self::assertInstanceOf(KeycloakBootstrapper::class, $container->get(KeycloakBootstrapper::class));
+    }
+
+    public function testBootstrapCommandIsRegistered(): void
+    {
+        $application = new Application(self::bootKernel());
+
+        self::assertSame('keycloak:bootstrap', $application->find('keycloak:bootstrap')->getName());
     }
 
     public function testContainerSeparatesAcceptanceAndTechnicalVerificationContracts(): void

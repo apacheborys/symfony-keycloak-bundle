@@ -165,21 +165,22 @@ Per-entity options:
 | `role` | no | `{ allow_creation: false, prefix: '', suffix: '' }` | Entity-level role projection and auto-creation behavior |
 | `mapper` | no | `Apacheborys\SymfonyKeycloakBridgeBundle\Mapper\LocalEntityMapper` | Mapper service class for this entity |
 
-The bridge-level bootstrap service:
+### Bootstrap
 
-- `Apacheborys\SymfonyKeycloakBridgeBundle\Service\KeycloakBootstrapper`
-
-uses the resolved entity configuration internally, so the application can simply call:
-
-```php
-$this->keycloakBootstrapper->ensureUserIdentifierAttribute(App\Entity\User::class);
+```bash
+bin/console keycloak:bootstrap                              # every configured user entity, in config order
+bin/console keycloak:bootstrap --entity='App\Entity\User'   # only these (repeatable)
 ```
 
-If you want to bootstrap every configured `attributes_map` entry, use:
+For each entity it creates the identifier attribute if missing, with its JWT claim mapper, then reconciles every
+other `attributes_map` entry that has `create_if_missing`, `jwt_claim_name` or `required`. It is idempotent: run it
+on every deploy, before traffic. A failing entity is reported and the others still run; the exit code is then
+non-zero. The service account needs the `realm-management` roles `manage-users`, `manage-clients` and
+`manage-realm` in the entity's realm.
 
-```php
-$this->keycloakBootstrapper->ensureConfiguredAttributes(App\Entity\User::class);
-```
+From code, `Apacheborys\SymfonyKeycloakBridgeBundle\Service\KeycloakBootstrapper` offers the same:
+`bootstrap(App\Entity\User::class)`, or the parts `ensureUserIdentifierAttribute()` and
+`ensureConfiguredAttributes()`.
 
 ## `attributes_map`
 

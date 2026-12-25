@@ -9,6 +9,17 @@ Design decisions behind these changes are recorded in
 [keycloak-cluster/docs/architecture](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/architecture/README.md)
 (ADR 0003–0008).
 
+## [Unreleased]
+
+### Added
+
+- **`bin/console keycloak:bootstrap`**: creates or reconciles the Keycloak attributes and JWT mappers of every
+  configured user entity (`--entity` limits the run). Idempotent; a failing entity is reported, the others still
+  run, and the exit code is non-zero. Applications no longer need their own bootstrap command; if yours is also
+  named `keycloak:bootstrap`, remove it or rename it.
+- `KeycloakBootstrapper::bootstrap(string $userEntityClass)` (identifier attribute, then the other synced
+  attributes, each once) and `userEntityClasses()`.
+
 ## [0.3.0] — 2026-12-24
 
 ### Changed

@@ -122,6 +122,54 @@ final class KeycloakBootstrapperTest extends TestCase
         $bootstrapper->ensureUserIdentifierAttribute(LocalUser::class);
     }
 
+    public function testBootstrapCreatesTheIdentifierOnceThenSyncsTheOtherAttributes(): void
+    {
+        $serviceSpy = new CapturingUserIdentifierAttributeService();
+        $bootstrapper = new KeycloakBootstrapper(
+            userIdentifierAttributeService: $serviceSpy,
+            userEntityConfigs: [
+                new UserEntityConfig(
+                    realm: 'users-realm',
+                    className: LocalUser::class,
+                    attributesMap: [
+                        [
+                            'property' => 'id',
+                            'attribute_name' => 'local-user-id',
+                            'jwt_claim_name' => null,
+                            'create_if_missing' => false,
+                        ],
+                        [
+                            'property' => 'firstName',
+                            'attribute_name' => 'profile-first-name',
+                            'jwt_claim_name' => 'profile_first_name',
+                            'create_if_missing' => true,
+                        ],
+                        [
+                            'property' => 'lastName',
+                            'attribute_name' => 'profile-last-name',
+                            'jwt_claim_name' => null,
+                            'create_if_missing' => false,
+                        ],
+                    ],
+                ),
+            ],
+        );
+
+        $bootstrapper->bootstrap(LocalUser::class);
+
+        self::assertSame([LocalUser::class], $bootstrapper->userEntityClasses());
+        self::assertSame(
+            [['local-user-id', true], ['profile-first-name', true]],
+            array_map(
+                static fn (array $call): array => [
+                    $call['dto']->getAttributeName(),
+                    $call['dto']->shouldCreateIfMissing(),
+                ],
+                $serviceSpy->calls,
+            ),
+        );
+    }
+
     private function buildUserEntityConfig(): UserEntityConfig
     {
         return new UserEntityConfig(
