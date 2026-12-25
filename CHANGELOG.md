@@ -9,6 +9,17 @@ Design decisions behind these changes are recorded in
 [keycloak-cluster/docs/architecture](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/architecture/README.md)
 (ADR 0003–0008).
 
+## [0.5.1] — 2026-12-25
+
+### Fixed
+
+- `KeycloakJwtAuthenticationException::__unserialize()` checks the shape of its input and throws
+  `UnexpectedValueException` on malformed data.
+
+### Changed (development only)
+
+- PHPStan runs at `max`, with the strict and deprecation rules.
+
 ## [0.5.0] — 2026-12-25
 
 Requires keycloak-php-client 0.5.

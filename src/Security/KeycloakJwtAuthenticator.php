@@ -234,7 +234,6 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
         foreach ($jwt->getPayload()->getResourceAccess() as $resourceAccess) {
             foreach ($resourceAccess['roles'] as $resourceRole) {
                 // Claims are typed by PHPDoc only; a token may still carry a non-string role.
-                // @phpstan-ignore function.alreadyNarrowedType
                 if (!is_string($resourceRole)) {
                     continue;
                 }
@@ -245,7 +244,6 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
 
         $roles = [];
         foreach ($rawRoles as $rawRole) {
-            // @phpstan-ignore function.alreadyNarrowedType (see above)
             if (!is_string($rawRole)) {
                 continue;
             }
@@ -272,7 +270,7 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
             return null;
         }
 
-        if (!preg_match('/^Bearer\s+(.+)$/i', $header, $matches)) {
+        if (preg_match('/^Bearer\s+(.+)$/i', $header, $matches) !== 1) {
             return null;
         }
 

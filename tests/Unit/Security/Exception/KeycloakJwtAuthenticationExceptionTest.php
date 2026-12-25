@@ -128,4 +128,25 @@ final class KeycloakJwtAuthenticationExceptionTest extends TestCase
             Response::HTTP_SERVICE_UNAVAILABLE,
         ];
     }
+
+    public function testSurvivesASerializationRoundTrip(): void
+    {
+        $exception = KeycloakJwtAuthenticationException::tokenNotProvided();
+
+        $copy = unserialize(serialize($exception));
+
+        self::assertInstanceOf(KeycloakJwtAuthenticationException::class, $copy);
+        self::assertSame($exception->getMessageKey(), $copy->getMessageKey());
+        self::assertSame($exception->getReasonCode(), $copy->getReasonCode());
+        self::assertSame($exception->getStatusCode(), $copy->getStatusCode());
+    }
+
+    public function testRejectsMalformedSerializedData(): void
+    {
+        $exception = KeycloakJwtAuthenticationException::tokenNotProvided();
+
+        $this->expectException(\UnexpectedValueException::class);
+
+        $exception->__unserialize(['key', 'reason', 'not-a-status', []]);
+    }
 }

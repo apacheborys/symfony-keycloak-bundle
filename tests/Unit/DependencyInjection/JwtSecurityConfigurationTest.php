@@ -95,7 +95,7 @@ final class JwtSecurityConfigurationTest extends TestCase
 
     /**
      * @param array<string, mixed>|null $security
-     * @return array<string, mixed>
+     * @return array<mixed>
      */
     private static function process(?array $security): array
     {
