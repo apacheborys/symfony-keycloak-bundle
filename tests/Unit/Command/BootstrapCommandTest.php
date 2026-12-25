@@ -29,7 +29,7 @@ final class BootstrapCommandTest extends TestCase
         self::assertSame(['users', 'users', 'staff', 'staff'], array_column($service->calls, 'realm'));
         self::assertSame(
             ['local-user-id', 'profile-first-name', 'local-user-id', 'profile-first-name'],
-            array_map(static fn (array $call): string => $call['dto']->getAttributeName(), $service->calls),
+            array_map(static fn(array $call): string => $call['dto']->getAttributeName(), $service->calls),
         );
         self::assertStringContainsString(LocalUser::class, $tester->getDisplay());
         self::assertStringContainsString(CustomMappedUser::class, $tester->getDisplay());

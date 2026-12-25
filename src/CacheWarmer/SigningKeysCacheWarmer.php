@@ -22,8 +22,7 @@ final readonly class SigningKeysCacheWarmer implements CacheWarmerInterface
         private SigningKeyRefresher $refresher,
         private ?LoggerInterface $logger,
         private bool $poolConfigured,
-    ) {
-    }
+    ) {}
 
     #[Override]
     public function isOptional(): bool

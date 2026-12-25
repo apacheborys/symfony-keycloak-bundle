@@ -67,7 +67,7 @@ final class KeycloakBootstrapperTest extends TestCase
         self::assertSame(
             ['local-user-id', 'profile-first-name'],
             array_map(
-                static fn (array $call): string => $call['dto']->getAttributeName(),
+                static fn(array $call): string => $call['dto']->getAttributeName(),
                 $serviceSpy->calls,
             ),
         );
@@ -110,15 +110,14 @@ final class KeycloakBootstrapperTest extends TestCase
                 #[\Override]
                 public function ensureUserIdentifierAttribute(
                     string $realm,
-                    EnsureUserIdentifierAttributeDto $dto
-                ): void {
-                }
+                    EnsureUserIdentifierAttributeDto $dto,
+                ): void {}
             },
             userEntityConfigs: [],
         );
 
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('does not have configuration for user entity');
+        $this->expectExceptionMessageIsOrContains('does not have configuration for user entity');
         $bootstrapper->ensureUserIdentifierAttribute(LocalUser::class);
     }
 
@@ -161,7 +160,7 @@ final class KeycloakBootstrapperTest extends TestCase
         self::assertSame(
             [['local-user-id', true], ['profile-first-name', true]],
             array_map(
-                static fn (array $call): array => [
+                static fn(array $call): array => [
                     $call['dto']->getAttributeName(),
                     $call['dto']->shouldCreateIfMissing(),
                 ],

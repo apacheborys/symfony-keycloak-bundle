@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Model;
 
-use Apacheborys\KeycloakPhpClient\DTO\Request\Realm\UserProfile\EnsureUserIdentifierAttributeDto;
 use Apacheborys\KeycloakPhpClient\DTO\Realm\UserProfile\AttributeRequiredDto;
+use Apacheborys\KeycloakPhpClient\DTO\Request\Realm\UserProfile\EnsureUserIdentifierAttributeDto;
 use Apacheborys\KeycloakPhpClient\Entity\KeycloakUserInterface;
 use Apacheborys\KeycloakPhpClient\ValueObject\AttributeRequirement;
 use BackedEnum;
@@ -37,7 +37,7 @@ final readonly class UserEntityAttributeConfig
     ) {
         if (!class_exists($className)) {
             throw new InvalidArgumentException(
-                sprintf('Configured user entity class "%s" does not exist.', $className)
+                sprintf('Configured user entity class "%s" does not exist.', $className),
             );
         }
 
@@ -67,7 +67,7 @@ final readonly class UserEntityAttributeConfig
                         'Configured attribute property "%s" on "%s" cannot be static.',
                         $this->property,
                         $this->className,
-                    )
+                    ),
                 );
             }
         }
@@ -153,7 +153,7 @@ final readonly class UserEntityAttributeConfig
                     'Expected local user instance of "%s", got "%s".',
                     $this->className,
                     $localUser::class,
-                )
+                ),
             );
         }
 
@@ -165,7 +165,7 @@ final readonly class UserEntityAttributeConfig
                         $this->property,
                         $this->className,
                         KeycloakUserInterface::class,
-                    )
+                    ),
                 );
             }
 
@@ -194,7 +194,7 @@ final readonly class UserEntityAttributeConfig
                 'Configured attribute property "%s" was not found on "%s".',
                 $this->property,
                 $this->className,
-            )
+            ),
         );
     }
 
@@ -206,7 +206,7 @@ final readonly class UserEntityAttributeConfig
                     'Configured attribute property "%s" on "%s" cannot resolve to an empty string.',
                     $this->property,
                     $this->className,
-                )
+                ),
             );
         }
 
@@ -225,7 +225,7 @@ final readonly class UserEntityAttributeConfig
                 $this->property,
                 $this->className,
                 KeycloakUserInterface::class,
-            )
+            ),
         );
     }
 
@@ -243,7 +243,7 @@ final readonly class UserEntityAttributeConfig
                     'Configured attribute property "%s" on "%s" must resolve to a stringable scalar value.',
                     $this->property,
                     $this->className,
-                )
+                ),
             ),
         };
     }
@@ -278,7 +278,7 @@ final readonly class UserEntityAttributeConfig
                     $this->property,
                     $this->className,
                     implode(', ', $unknownKeys),
-                )
+                ),
             );
         }
 
@@ -313,7 +313,7 @@ final readonly class UserEntityAttributeConfig
                     $fieldName,
                     $this->property,
                     $this->className,
-                )
+                ),
             );
         }
 
@@ -326,7 +326,7 @@ final readonly class UserEntityAttributeConfig
                         $fieldName,
                         $this->property,
                         $this->className,
-                    )
+                    ),
                 );
             }
 

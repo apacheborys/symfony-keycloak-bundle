@@ -114,7 +114,7 @@ final readonly class KeycloakBootstrapper
             message: sprintf(
                 'Keycloak bootstrapper does not have configuration for user entity "%s".',
                 $userEntityClass,
-            )
+            ),
         );
     }
 

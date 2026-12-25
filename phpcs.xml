@@ -1,10 +1,43 @@
 <?xml version="1.0"?>
-<ruleset name="SymfonyKeycloakBridge">
-    <description>Code style rules.</description>
+<!--
+    Layout and formatting belong to PHP CS Fixer (.php-cs-fixer.dist.php, PER-CS 2.0): it fixes them rather than
+    only reporting them. PHP_CodeSniffer keeps only what the fixer does not check. The same file is used in
+    keycloak-php-client and symfony-keycloak-bundle (keycloak-cluster TASK-042).
+-->
+<ruleset name="symfony-keycloak-bundle">
     <file>src</file>
     <file>tests</file>
-    <arg name="colors"/>
-    <arg name="extensions" value="php"/>
 
-    <rule ref="PSR12"/>
+    <arg name="basepath" value="."/>
+    <arg name="extensions" value="php"/>
+    <arg name="colors"/>
+
+    <rule ref="Generic.Files.LineLength">
+        <properties>
+            <property name="lineLimit" value="120"/>
+            <property name="absoluteLineLimit" value="120"/>
+        </properties>
+    </rule>
+    <!-- Test vectors: password hashes and salts that cannot be split. -->
+    <rule ref="Generic.Files.LineLength">
+        <exclude-pattern>tests/Service/LegacyHashCredentialTest.php</exclude-pattern>
+        <exclude-pattern>tests/DTO/PasswordDtoTest.php</exclude-pattern>
+    </rule>
+
+    <rule ref="PSR1.Files.SideEffects">
+        <!-- The mock server's router script runs on include by design. -->
+        <exclude-pattern>tests/Support/MockServer/router.php</exclude-pattern>
+    </rule>
+    <rule ref="PSR1.Classes.ClassDeclaration"/>
+    <rule ref="PSR1.Methods.CamelCapsMethodName"/>
+    <rule ref="Generic.PHP.ForbiddenFunctions">
+        <properties>
+            <property name="forbiddenFunctions" type="array">
+                <element key="var_dump" value="null"/>
+                <element key="dump" value="null"/>
+                <element key="dd" value="null"/>
+                <element key="print_r" value="null"/>
+            </property>
+        </properties>
+    </rule>
 </ruleset>

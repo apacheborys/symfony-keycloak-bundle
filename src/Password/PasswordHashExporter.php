@@ -39,9 +39,7 @@ final readonly class PasswordHashExporter
      * @param array<string, array<string, mixed>> $hashers Symfony's hasher map, keyed by user class or hasher name; a
      *                                                     custom hasher service is `['custom' => service id]`
      */
-    public function __construct(private array $hashers = [])
-    {
-    }
+    public function __construct(private array $hashers = []) {}
 
     public function export(PasswordAuthenticatedUserInterface $user): PasswordDto
     {
@@ -62,7 +60,7 @@ final readonly class PasswordHashExporter
         $candidates = array_values(array_unique(
             array_filter(
                 $this->candidates($this->hashers[$key], extra: false, depth: 0),
-                fn (array $candidate): bool => $this->fits($candidate, $hash),
+                fn(array $candidate): bool => $this->fits($candidate, $hash),
             ),
             SORT_REGULAR,
         ));
@@ -107,7 +105,7 @@ final readonly class PasswordHashExporter
             }
         }
 
-        throw UnsupportedPasswordHasher::because(
+        throw UnsupportedPasswordHasher::forUserClass(
             $user::class,
             $this->hashers === []
                 ? 'no password hashers are configured (is SecurityBundle enabled?)'
@@ -176,7 +174,7 @@ final readonly class PasswordHashExporter
             $config['iterations'] ?? 1000,
             $config['key_length'] ?? 40,
         );
-        $digestOf = static fn (mixed $name): array => self::digest(
+        $digestOf = static fn(mixed $name): array => self::digest(
             $name,
             $config['encode_as_base64'] ?? true,
             $config['iterations'] ?? 5000,

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\Mapper;
 
-use Apacheborys\KeycloakPhpClient\DTO\RoleDto;
 use Apacheborys\KeycloakPhpClient\DTO\Request\Oidc\OidcTokenRequestDto;
 use Apacheborys\KeycloakPhpClient\DTO\Request\Role\UserRolesDto;
 use Apacheborys\KeycloakPhpClient\DTO\Request\User\AttributeValueDto;
@@ -12,6 +11,7 @@ use Apacheborys\KeycloakPhpClient\DTO\Request\User\CreateUserProfileDto;
 use Apacheborys\KeycloakPhpClient\DTO\Request\User\DeleteUserDto;
 use Apacheborys\KeycloakPhpClient\DTO\Request\User\UpdateUserDto;
 use Apacheborys\KeycloakPhpClient\DTO\Request\User\UpdateUserProfileDto;
+use Apacheborys\KeycloakPhpClient\DTO\RoleDto;
 use Apacheborys\KeycloakPhpClient\Entity\KeycloakUserInterface;
 use Apacheborys\KeycloakPhpClient\Mapper\LocalKeycloakUserBridgeMapperInterface;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\CustomMappedUser;
@@ -37,7 +37,7 @@ final class CustomMappedUserMapper implements LocalKeycloakUserBridgeMapperInter
 
     #[Override]
     public function prepareLocalUserForKeycloakUserCreation(
-        KeycloakUserInterface $localUser
+        KeycloakUserInterface $localUser,
     ): CreateUserProfileDto {
         return new CreateUserProfileDto(
             username: $localUser->getUsername(),
@@ -57,7 +57,7 @@ final class CustomMappedUserMapper implements LocalKeycloakUserBridgeMapperInter
     #[Override]
     public function prepareLocalUserRolesForKeycloakUserCreation(
         KeycloakUserInterface $localUser,
-        array $availableRoles
+        array $availableRoles,
     ): UserRolesDto {
         return new UserRolesDto(
             realm: $this->getRealm($localUser),
@@ -71,7 +71,7 @@ final class CustomMappedUserMapper implements LocalKeycloakUserBridgeMapperInter
     #[Override]
     public function prepareLocalUserForKeycloakLoginUser(
         KeycloakUserInterface $localUser,
-        string $plainPassword
+        string $plainPassword,
     ): OidcTokenRequestDto {
         return new OidcTokenRequestDto(
             realm: $this->getRealm($localUser),
@@ -97,7 +97,7 @@ final class CustomMappedUserMapper implements LocalKeycloakUserBridgeMapperInter
     #[Override]
     public function prepareLocalUserDiffForKeycloakUserUpdate(
         KeycloakUserInterface $oldUserVersion,
-        KeycloakUserInterface $newUserVersion
+        KeycloakUserInterface $newUserVersion,
     ): UpdateUserDto {
         $keycloakId = $newUserVersion->getKeycloakId() ?? $oldUserVersion->getKeycloakId();
 
@@ -121,7 +121,7 @@ final class CustomMappedUserMapper implements LocalKeycloakUserBridgeMapperInter
     public function prepareLocalUserRolesForKeycloakUserUpdate(
         KeycloakUserInterface $oldUserVersion,
         KeycloakUserInterface $newUserVersion,
-        array $availableRoles
+        array $availableRoles,
     ): UserRolesDto {
         return new UserRolesDto(
             realm: $this->getRealm($newUserVersion),

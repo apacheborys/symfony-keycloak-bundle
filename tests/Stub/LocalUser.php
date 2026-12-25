@@ -23,8 +23,7 @@ final readonly class LocalUser implements KeycloakUserInterface
         private string $localIdentifier = 'local-user-reference-58f5b67f-bcf4-4d12-86a3-a54f7704f326',
         /** @var string[] */
         private array $roles = [],
-    ) {
-    }
+    ) {}
 
     #[Override]
     public function getKeycloakId(): ?string

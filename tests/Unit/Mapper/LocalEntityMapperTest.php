@@ -60,7 +60,7 @@ final class LocalEntityMapperTest extends TestCase
         );
 
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('role.allow_creation is disabled');
+        $this->expectExceptionMessageIsOrContains('role.allow_creation is disabled');
 
         $mapper->prepareLocalUserRolesForKeycloakUserCreation(
             localUser: new LocalUser(roles: ['ROLE_USER']),

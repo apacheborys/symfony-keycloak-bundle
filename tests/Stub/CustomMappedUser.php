@@ -23,8 +23,7 @@ final readonly class CustomMappedUser implements KeycloakUserInterface
         private string $externalIdentifier = 'external-custom-user-reference-f8c44ba7-4f23-4974-abf1-9f4685c8f5ad',
         /** @var string[] */
         private array $roles = ['ROLE_CUSTOM'],
-    ) {
-    }
+    ) {}
 
     #[Override]
     public function getKeycloakId(): ?string

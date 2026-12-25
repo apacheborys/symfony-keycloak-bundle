@@ -46,9 +46,7 @@ final readonly class KeycloakJwtUser implements UserInterface
      * #[\Deprecated] is what Symfony 7.4 asks for to silence its deprecation notice. Nothing to erase.
      */
     #[\Deprecated]
-    public function eraseCredentials(): void
-    {
-    }
+    public function eraseCredentials(): void {}
 
     #[Override]
     public function getUserIdentifier(): string

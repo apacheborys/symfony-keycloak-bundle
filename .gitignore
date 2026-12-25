@@ -8,3 +8,4 @@ composer.lock
 # JetBrains IDE settings
 .idea/
 *.iml
+.php-cs-fixer.cache

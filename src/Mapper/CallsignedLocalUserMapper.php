@@ -21,8 +21,7 @@ final readonly class CallsignedLocalUserMapper implements LocalKeycloakUserBridg
     public function __construct(
         private LocalKeycloakUserBridgeMapperInterface $inner,
         private CallsignValuePrefixer $callsignValuePrefixer,
-    ) {
-    }
+    ) {}
 
     #[Override]
     public function getRealm(KeycloakUserInterface $localUser): string
@@ -40,7 +39,7 @@ final readonly class CallsignedLocalUserMapper implements LocalKeycloakUserBridg
 
     #[Override]
     public function prepareLocalUserForKeycloakUserCreation(
-        KeycloakUserInterface $localUser
+        KeycloakUserInterface $localUser,
     ): CreateUserProfileDto {
         $profile = $this->inner->prepareLocalUserForKeycloakUserCreation(localUser: $localUser);
         $profilePayload = $profile->toArray();
@@ -60,7 +59,7 @@ final readonly class CallsignedLocalUserMapper implements LocalKeycloakUserBridg
     #[Override]
     public function prepareLocalUserRolesForKeycloakUserCreation(
         KeycloakUserInterface $localUser,
-        array $availableRoles
+        array $availableRoles,
     ): UserRolesDto {
         $rolesDto = $this->inner->prepareLocalUserRolesForKeycloakUserCreation(
             localUser: $localUser,
@@ -76,7 +75,7 @@ final readonly class CallsignedLocalUserMapper implements LocalKeycloakUserBridg
     #[Override]
     public function prepareLocalUserForKeycloakLoginUser(
         KeycloakUserInterface $localUser,
-        string $plainPassword
+        string $plainPassword,
     ): OidcTokenRequestDto {
         return $this->inner->prepareLocalUserForKeycloakLoginUser(
             localUser: $localUser,
@@ -86,7 +85,7 @@ final readonly class CallsignedLocalUserMapper implements LocalKeycloakUserBridg
 
     #[Override]
     public function prepareLocalUserForKeycloakUserDeletion(
-        KeycloakUserInterface $localUser
+        KeycloakUserInterface $localUser,
     ): DeleteUserDto {
         return $this->inner->prepareLocalUserForKeycloakUserDeletion(localUser: $localUser);
     }
@@ -94,7 +93,7 @@ final readonly class CallsignedLocalUserMapper implements LocalKeycloakUserBridg
     #[Override]
     public function prepareLocalUserDiffForKeycloakUserUpdate(
         KeycloakUserInterface $oldUserVersion,
-        KeycloakUserInterface $newUserVersion
+        KeycloakUserInterface $newUserVersion,
     ): UpdateUserDto {
         $dto = $this->inner->prepareLocalUserDiffForKeycloakUserUpdate(
             oldUserVersion: $oldUserVersion,
@@ -125,7 +124,7 @@ final readonly class CallsignedLocalUserMapper implements LocalKeycloakUserBridg
     public function prepareLocalUserRolesForKeycloakUserUpdate(
         KeycloakUserInterface $oldUserVersion,
         KeycloakUserInterface $newUserVersion,
-        array $availableRoles
+        array $availableRoles,
     ): UserRolesDto {
         $rolesDto = $this->inner->prepareLocalUserRolesForKeycloakUserUpdate(
             oldUserVersion: $oldUserVersion,

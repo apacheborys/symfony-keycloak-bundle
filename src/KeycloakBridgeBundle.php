@@ -24,11 +24,11 @@ use Apacheborys\SymfonyKeycloakBridgeBundle\Command\BootstrapCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\RefreshSigningKeysCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\DependencyInjection\Compiler\PasswordHasherMapPass;
 use Apacheborys\SymfonyKeycloakBridgeBundle\DependencyInjection\Compiler\SigningKeyCachePoolPass;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Password\PasswordHashExporter;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Factory\UserEntityConfigFactory;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Mapper\CallsignedLocalUserMapper;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Mapper\LocalEntityMapper;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Model\UserEntityConfig;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Password\PasswordHashExporter;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Security\KeycloakJwtAuthenticator;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Service\Internal\CallsignValuePrefixer;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Service\KeycloakBootstrapper;
@@ -150,7 +150,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
                         ->end()
                     ->end()
                     ->validate()
-                        ->ifTrue(static fn (array $values): bool => $values['refresh_interval'] > $values['ttl'])
+                        ->ifTrue(static fn(array $values): bool => $values['refresh_interval'] > $values['ttl'])
                         ->thenInvalid('signing_keys.refresh_interval must not be longer than signing_keys.ttl.')
                     ->end()
                 ->end()
@@ -162,9 +162,9 @@ final class KeycloakBridgeBundle extends AbstractBundle
                             ->requiresAtLeastOneElement()
                             ->performNoDeepMerging()
                             ->validate()
-                                ->ifTrue(static fn (array $values): bool => !array_is_list($values) || array_filter(
+                                ->ifTrue(static fn(array $values): bool => !array_is_list($values) || array_filter(
                                     $values,
-                                    static fn (mixed $value): bool => !is_string($value) || trim($value) === '',
+                                    static fn(mixed $value): bool => !is_string($value) || trim($value) === '',
                                 ) !== [])
                                 ->thenInvalid('Expected a list of non-blank strings.')
                             ->end()
@@ -175,9 +175,9 @@ final class KeycloakBridgeBundle extends AbstractBundle
                             ->requiresAtLeastOneElement()
                             ->performNoDeepMerging()
                             ->validate()
-                                ->ifTrue(static fn (array $values): bool => !array_is_list($values) || array_filter(
+                                ->ifTrue(static fn(array $values): bool => !array_is_list($values) || array_filter(
                                     $values,
-                                    static fn (mixed $value): bool => !is_string($value) || trim($value) === '',
+                                    static fn(mixed $value): bool => !is_string($value) || trim($value) === '',
                                 ) !== [])
                                 ->thenInvalid('Expected a list of non-blank strings.')
                             ->end()
@@ -268,7 +268,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
                     $signingKeys['discovery_ttl'],
                     $signingKeys['refresh_ahead_ratio'],
                     $signingKeys['cold_start_wait_ms'],
-                ]
+                ],
             );
 
         $services
@@ -281,7 +281,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
                     $config['client_secret'],
                     $config['realm_list_ttl'],
                     service(serviceId: SigningKeyCachePolicy::class),
-                ]
+                ],
             );
 
         $services
@@ -302,7 +302,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
                     $cacheRef,
                     $loggerRef,
                     service(serviceId: 'clock')->nullOnInvalid(),
-                ]
+                ],
             );
 
         $services->alias(id: KeycloakHttpClientInterface::class, referencedId: KeycloakHttpClient::class);
@@ -340,14 +340,14 @@ final class KeycloakBridgeBundle extends AbstractBundle
                     service(serviceId: KeycloakHttpClientInterface::class),
                     tagged_iterator(tag: 'keycloak.local_user_mapper'),
                     $loggerRef,
-                ]
+                ],
             );
 
         $services->alias(id: KeycloakServiceInterface::class, referencedId: KeycloakService::class);
         $services->alias(id: KeycloakUserManagementServiceInterface::class, referencedId: KeycloakService::class);
         $services->alias(
             id: KeycloakUserIdentifierAttributeServiceInterface::class,
-            referencedId: KeycloakService::class
+            referencedId: KeycloakService::class,
         );
         $services->alias(id: KeycloakOidcAuthenticationServiceInterface::class, referencedId: KeycloakService::class);
         $services->alias(id: KeycloakJwtAcceptanceServiceInterface::class, referencedId: KeycloakService::class);
@@ -370,7 +370,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
                     service(serviceId: CallsignValuePrefixer::class),
                     $config['security']['expose_infrastructure_failure_status'],
                     $loggerRef,
-                ]
+                ],
             );
 
         $services->alias(id: 'keycloak.jwt_authenticator', referencedId: KeycloakJwtAuthenticator::class);
@@ -381,7 +381,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
                 arguments: [
                     service(serviceId: KeycloakUserIdentifierAttributeServiceInterface::class),
                     tagged_iterator(tag: 'keycloak.user_entity_config'),
-                ]
+                ],
             );
 
         $services->alias(id: 'keycloak.bootstrapper', referencedId: KeycloakBootstrapper::class);
@@ -405,7 +405,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
             $services
                 ->set(
                     id: 'keycloak_bridge.user_entity_config.' . str_replace('\\', '_', $normalizedClassName),
-                    class: UserEntityConfig::class
+                    class: UserEntityConfig::class,
                 )
                 ->factory(factory: [service(serviceId: UserEntityConfigFactory::class), 'create'])
                 ->args(
@@ -417,7 +417,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
                         $userEntityConfig['role']['suffix'],
                         $mapperClass,
                         $userEntityConfig['attributes_map'],
-                    ]
+                    ],
                 )
                 ->tag(name: 'keycloak.user_entity_config');
 
@@ -433,7 +433,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
                         $config['client_id'],
                         $config['client_secret'],
                         service(serviceId: CallsignValuePrefixer::class),
-                    ]
+                    ],
                 )
                 ->tag(name: 'keycloak.local_user_mapper');
         }
@@ -455,13 +455,13 @@ final class KeycloakBridgeBundle extends AbstractBundle
             $services
                 ->set(
                     id: 'keycloak_bridge.callsigned_mapper.' . str_replace('\\', '_', $mapperClass),
-                    class: CallsignedLocalUserMapper::class
+                    class: CallsignedLocalUserMapper::class,
                 )
                 ->args(
                     arguments: [
                         service(serviceId: $mapperClass),
                         service(serviceId: CallsignValuePrefixer::class),
-                    ]
+                    ],
                 )
                 ->tag(name: 'keycloak.local_user_mapper');
         }
