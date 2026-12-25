@@ -54,3 +54,7 @@ jobs:
       - name: Line coverage floor (once)
         if: ${{ matrix.php == '8.4' && matrix.symfony == '8.2' }}
         run: composer test:coverage
+
+      - name: Mutation testing of the critical code (once)
+        if: ${{ matrix.php == '8.4' && matrix.symfony == '8.2' }}
+        run: composer test:mutation

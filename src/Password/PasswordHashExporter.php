@@ -78,7 +78,7 @@ final readonly class PasswordHashExporter
         }
 
         $salt = $user instanceof LegacyPasswordAuthenticatedUserInterface ? $user->getSalt() : null;
-        [$kind, $algorithm, $base64, $iterations, $keyLength] = $candidates[0] + [4 => 0];
+        [$kind, $algorithm, $base64, $iterations, $keyLength] = $candidates[0];
 
         try {
             return $kind === 'pbkdf2'
@@ -116,10 +116,12 @@ final readonly class PasswordHashExporter
     /**
      * The PBKDF2 and message-digest hashers Symfony's PasswordHasherFactory builds for one map entry, mirroring
      * createHasher(), getHasherConfigFromAlgorithm() and getMigratingPasswordConfig(). `$extra` is Symfony's
-     * `$isExtra`: hashers inside a chain get no fallbacks of their own.
+     * `$isExtra`: hashers inside a chain get no fallbacks of their own. Symfony follows a migrate_from source's own
+     * migrate_from without a limit (and loops on a cycle); this follows three levels. A custom hasher service and
+     * `plaintext` yield nothing: they have no algorithm that fits() accepts.
      *
      * @param array<string, mixed> $config
-     * @return list<array{0: string, 1: string, 2: bool, 3: int, 4?: int}>
+     * @return list<array{0: string, 1: string, 2: bool, 3: int, 4: int}>
      */
     private function candidates(array $config, bool $extra, int $depth): array
     {
@@ -130,7 +132,7 @@ final readonly class PasswordHashExporter
         $migrateFrom = $config['migrate_from'] ?? [];
         if (is_array($migrateFrom) && $migrateFrom !== []) {
             unset($config['migrate_from']);
-            $chain = $this->candidates($config, extra: true, depth: $depth + 1);
+            $chain = $this->candidates($config, extra: true, depth: $depth);
             foreach ($migrateFrom as $name) {
                 $name = self::text($name);
                 $source = $this->hashers[$name] ?? ['algorithm' => $name];
@@ -138,10 +140,6 @@ final readonly class PasswordHashExporter
             }
 
             return $chain;
-        }
-
-        if (isset($config[self::CUSTOM])) {
-            return [];
         }
 
         if (isset($config['class'])) {
@@ -163,10 +161,7 @@ final readonly class PasswordHashExporter
             };
         }
 
-        $algorithm = $config['algorithm'] ?? null;
-        if (!is_string($algorithm) || $algorithm === 'plaintext') {
-            return [];
-        }
+        $algorithm = self::text($config['algorithm'] ?? '');
 
         $pbkdf2 = self::pbkdf2(
             $config['hash_algorithm'] ?? 'sha512',
@@ -193,11 +188,11 @@ final readonly class PasswordHashExporter
     }
 
     /**
-     * @param array{0: string, 1: string, 2: bool, 3: int, 4?: int} $candidate
+     * @param array{0: string, 1: string, 2: bool, 3: int, 4: int} $candidate
      */
     private function fits(array $candidate, string $hash): bool
     {
-        [$kind, $algorithm, $base64] = $candidate;
+        [$kind, $algorithm, $base64, , $keyLength] = $candidate;
         $supported = $kind === 'pbkdf2' ? self::PBKDF2_DIGESTS : self::DIGESTS;
         if (!in_array($algorithm, $supported, true)) {
             return false;
@@ -205,14 +200,12 @@ final readonly class PasswordHashExporter
 
         $raw = $base64
             ? base64_decode($hash, true)
-            : (strlen($hash) % 2 === 0 && ctype_xdigit($hash) ? hex2bin($hash) : false);
-        if ($raw === false || $raw === '') {
+            : (preg_match('/^(?:[0-9a-f]{2})+$/Di', $hash) === 1 ? hex2bin($hash) : false);
+        if ($raw === false) {
             return false;
         }
 
-        $length = $kind === 'pbkdf2' ? ($candidate[4] ?? 0) : strlen(hash($algorithm, '', true));
-
-        return strlen($raw) === $length;
+        return strlen($raw) === ($kind === 'pbkdf2' ? $keyLength : strlen(hash($algorithm, '', true)));
     }
 
     /**
@@ -230,11 +223,11 @@ final readonly class PasswordHashExporter
     }
 
     /**
-     * @return array{0: string, 1: string, 2: bool, 3: int}
+     * @return array{0: string, 1: string, 2: bool, 3: int, 4: int} a digest has no key length: 0
      */
     private static function digest(mixed $algorithm, mixed $base64, mixed $iterations): array
     {
-        return ['digest', strtolower(self::text($algorithm)), (bool) $base64, self::number($iterations)];
+        return ['digest', strtolower(self::text($algorithm)), (bool) $base64, self::number($iterations), 0];
     }
 
     /** Symfony's config tree keeps scalar options as given: `iterations: '5000'` is a string. */

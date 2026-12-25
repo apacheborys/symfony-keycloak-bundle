@@ -8,10 +8,7 @@ use Apacheborys\KeycloakPhpClient\Entity\JsonWebToken;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakAuthenticationException;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakAuthorizationException;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakException;
-use Apacheborys\KeycloakPhpClient\Exception\KeycloakInvalidResponseException;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakRateLimitException;
-use Apacheborys\KeycloakPhpClient\Exception\KeycloakServerException;
-use Apacheborys\KeycloakPhpClient\Exception\KeycloakTransportException;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtAcceptanceServiceInterface;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Model\UserEntityConfig;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Security\Exception\KeycloakJwtAuthenticationException;
@@ -33,8 +30,6 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
 {
     private const string FALLBACK_REASON = 'authentication_failed';
     private const string KEYCLOAK_JWT_VERIFICATION_FAILED_MESSAGE = 'Keycloak JWT verification failed.';
-    private const string REQUEST_ATTRIBUTE_RAW_JWT = '_keycloak_bridge.jwt.raw';
-    private const string REQUEST_ATTRIBUTE_PARSED_JWT = '_keycloak_bridge.jwt.parsed';
 
     /** @var list<string> */
     private readonly array $configuredIdentifierClaimNames;
@@ -66,43 +61,22 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
     #[Override]
     public function supports(Request $request): bool
     {
-        $rawJwt = $this->extractBearerToken(request: $request);
-        if ($rawJwt === null) {
-            return false;
-        }
-
-        $request->attributes->set(self::REQUEST_ATTRIBUTE_RAW_JWT, $rawJwt);
-
-        try {
-            $jwt = JsonWebToken::fromRawToken(rawToken: $rawJwt);
-        } catch (\Throwable) {
-            return true;
-        }
-
-        $request->attributes->set(self::REQUEST_ATTRIBUTE_PARSED_JWT, $jwt);
-
-        return true;
+        // Any bearer token is ours to accept or reject: a malformed one fails in authenticate().
+        return $this->extractBearerToken(request: $request) !== null;
     }
 
     #[Override]
     public function authenticate(Request $request): Passport
     {
-        $rawJwt = $request->attributes->get(self::REQUEST_ATTRIBUTE_RAW_JWT);
-        if (!is_string($rawJwt) || $rawJwt === '') {
-            $rawJwt = $this->extractBearerToken(request: $request);
-        }
-
-        if (!is_string($rawJwt) || $rawJwt === '') {
+        $rawJwt = $this->extractBearerToken(request: $request);
+        if ($rawJwt === null) {
             throw KeycloakJwtAuthenticationException::tokenNotProvided();
         }
 
-        $jwt = $request->attributes->get(self::REQUEST_ATTRIBUTE_PARSED_JWT);
-        if (!$jwt instanceof JsonWebToken) {
-            try {
-                $jwt = JsonWebToken::fromRawToken(rawToken: $rawJwt);
-            } catch (\Throwable $exception) {
-                throw KeycloakJwtAuthenticationException::malformedToken(previous: $exception);
-            }
+        try {
+            $jwt = JsonWebToken::fromRawToken(rawToken: $rawJwt);
+        } catch (\Throwable $exception) {
+            throw KeycloakJwtAuthenticationException::malformedToken(previous: $exception);
         }
 
         if (!in_array($jwt->getPayload()->getIss(), $this->allowedIssuers, true)) {
@@ -116,15 +90,7 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
 
         try {
             $verificationResult = $this->verifyTokenAcceptance($rawJwt);
-        } catch (
-            KeycloakRateLimitException
-            | KeycloakServerException
-            | KeycloakTransportException
-            | KeycloakInvalidResponseException
-            | KeycloakAuthenticationException
-            | KeycloakAuthorizationException
-            | KeycloakException $exception
-        ) {
+        } catch (KeycloakException $exception) {
             $this->logKeycloakVerificationFailure($exception);
 
             throw KeycloakJwtAuthenticationException::fromKeycloakException($exception);
@@ -207,7 +173,7 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
             if (is_string($claimValue)) {
                 $normalizedClaimValue = trim($claimValue);
                 if ($normalizedClaimValue !== '') {
-                    $strippedClaimValue = trim($this->callsignValuePrefixer->strip($normalizedClaimValue));
+                    $strippedClaimValue = $this->callsignValuePrefixer->strip($normalizedClaimValue);
                     if ($strippedClaimValue !== '') {
                         return $strippedClaimValue;
                     }
@@ -265,11 +231,7 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
 
     private function extractBearerToken(Request $request): ?string
     {
-        $header = $request->headers->get('Authorization');
-        if (!is_string($header) || $header === '') {
-            return null;
-        }
-
+        $header = (string) $request->headers->get('Authorization');
         if (preg_match('/^Bearer\s+(.+)$/i', $header, $matches) !== 1) {
             return null;
         }
