@@ -9,7 +9,7 @@ Design decisions behind these changes are recorded in
 [keycloak-cluster/docs/architecture](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/architecture/README.md)
 (ADR 0003–0008).
 
-## [Unreleased]
+## [0.4.2] — 2026-12-25
 
 ### Added
 
@@ -137,6 +137,7 @@ Design decisions behind these changes are recorded in
   administrators only, and existing attributes are reconciled on bootstrap. Run bootstrap once after
   upgrading. See [GHSA-f9cc-wgh4-rmfq](https://github.com/apacheborys/symfony-keycloak-bundle/security/advisories/GHSA-f9cc-wgh4-rmfq).
 
+[0.4.2]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.4.1...0.4.2
 [0.4.1]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.4.0...0.4.1
 [0.4.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.2.0...0.3.0
