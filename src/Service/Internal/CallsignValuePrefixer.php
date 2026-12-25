@@ -70,7 +70,7 @@ final readonly class CallsignValuePrefixer
     public function prefixAttributes(array $attributes): array
     {
         return array_map(
-            fn (AttributeValueDto $attribute): AttributeValueDto => $this->prefixAttribute($attribute),
+            $this->prefixAttribute(...),
             $attributes,
         );
     }
@@ -117,7 +117,7 @@ final readonly class CallsignValuePrefixer
     {
         if (is_array($attributeValue)) {
             return array_map(
-                fn (string $value): string => $this->prefix($value),
+                $this->prefix(...),
                 $attributeValue,
             );
         }

@@ -64,7 +64,7 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
     }
 
     #[Override]
-    public function supports(Request $request): ?bool
+    public function supports(Request $request): bool
     {
         $rawJwt = $this->extractBearerToken(request: $request);
         if ($rawJwt === null) {
@@ -160,7 +160,7 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
     }
 
     #[Override]
-    public function onAuthenticationFailure(Request $request, AuthenticationException $exception): ?Response
+    public function onAuthenticationFailure(Request $request, AuthenticationException $exception): Response
     {
         $statusCode = $exception instanceof KeycloakJwtAuthenticationException
             ? (
@@ -233,6 +233,8 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
 
         foreach ($jwt->getPayload()->getResourceAccess() as $resourceAccess) {
             foreach ($resourceAccess['roles'] as $resourceRole) {
+                // Claims are typed by PHPDoc only; a token may still carry a non-string role.
+                // @phpstan-ignore function.alreadyNarrowedType
                 if (!is_string($resourceRole)) {
                     continue;
                 }
@@ -243,6 +245,7 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
 
         $roles = [];
         foreach ($rawRoles as $rawRole) {
+            // @phpstan-ignore function.alreadyNarrowedType (see above)
             if (!is_string($rawRole)) {
                 continue;
             }
@@ -283,9 +286,8 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
 
     /**
      * Custom acceptance services can propagate upstream exceptions even though
-     * the default client implementation reports verification failures as false.
-     *
-     * @throws KeycloakException
+     * the default client implementation reports verification failures as false
+     * (KeycloakException; not declared by the interface, so not as @throws here).
      */
     private function verifyTokenAcceptance(string $rawJwt): bool
     {

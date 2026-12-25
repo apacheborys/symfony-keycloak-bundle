@@ -41,7 +41,11 @@ final readonly class KeycloakJwtUser implements UserInterface
         return $this->roles;
     }
 
-    #[Override]
+    /**
+     * Declared by UserInterface on Symfony 7.4 (deprecated there) and removed on Symfony 8, hence no #[Override];
+     * #[\Deprecated] is what Symfony 7.4 asks for to silence its deprecation notice. Nothing to erase.
+     */
+    #[\Deprecated]
     public function eraseCredentials(): void
     {
     }

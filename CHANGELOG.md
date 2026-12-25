@@ -9,6 +9,21 @@ Design decisions behind these changes are recorded in
 [keycloak-cluster/docs/architecture](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/architecture/README.md)
 (ADR 0003–0008).
 
+## [Unreleased]
+
+### Added
+
+- **Symfony 8 support.** Every `symfony/*` requirement is now `^7.4 || ^8.0`. CI runs each PHP version (8.4, 8.5,
+  8.6) on Symfony 7.4 and on Symfony 8.2.
+
+### Changed
+
+- `KeycloakJwtUser::eraseCredentials()` stays for Symfony 7.4, where `UserInterface` still declares it, but has no
+  `#[\Override]` (Symfony 8 removed the method) and is marked `#[\Deprecated]`, as Symfony 7.4 asks.
+- `KeycloakJwtAuthenticator::supports()` returns `bool` and `onAuthenticationFailure()` returns `Response`: they
+  never returned `null`. The class is final, so no subclass is affected.
+- Development: PHPStan 2 and Rector 2 (PHPStan 1 cannot read Symfony 8's PHP 8.4 syntax).
+
 ## [0.4.1] — 2026-12-25
 
 ### Changed
