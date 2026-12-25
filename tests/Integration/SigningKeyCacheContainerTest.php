@@ -32,21 +32,21 @@ final class SigningKeyCacheContainerTest extends KernelTestCase
     {
         self::bootKernel();
 
-        self::assertSame('cache.app', static::getContainer()->getParameter('test.signing_key_cache_pool'));
+        self::assertSame('cache.app', self::getContainer()->getParameter('test.signing_key_cache_pool'));
     }
 
     public function testThePoolCanBeDisabled(): void
     {
         self::bootKernel(['keycloak' => ['cache_pool' => null]]);
 
-        self::assertNull(static::getContainer()->getParameter('test.signing_key_cache_pool'));
+        self::assertNull(self::getContainer()->getParameter('test.signing_key_cache_pool'));
     }
 
     public function testOptionsReachTheClientPolicy(): void
     {
         self::bootKernel();
 
-        $config = static::getContainer()->get(KeycloakClientConfig::class);
+        $config = self::getContainer()->get(KeycloakClientConfig::class);
         self::assertInstanceOf(KeycloakClientConfig::class, $config);
         $policy = $config->getSigningKeyCachePolicy();
         self::assertSame(300, $policy->getJwksTtl());
@@ -59,13 +59,13 @@ final class SigningKeyCacheContainerTest extends KernelTestCase
         $kernel = self::bootKernel();
 
         self::assertTrue((new Application($kernel))->has('keycloak:signing-keys:refresh'));
-        self::assertTrue(static::getContainer()->has(SigningKeysCacheWarmer::class));
+        self::assertTrue(self::getContainer()->has(SigningKeysCacheWarmer::class));
     }
 
     public function testWarmerCanBeTurnedOff(): void
     {
         self::bootKernel(['keycloak' => ['signing_keys' => ['warm_up' => false]]]);
 
-        self::assertFalse(static::getContainer()->has(SigningKeysCacheWarmer::class));
+        self::assertFalse(self::getContainer()->has(SigningKeysCacheWarmer::class));
     }
 }

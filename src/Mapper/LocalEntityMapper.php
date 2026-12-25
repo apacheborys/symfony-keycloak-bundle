@@ -229,7 +229,6 @@ final readonly class LocalEntityMapper implements LocalKeycloakUserBridgeMapperI
     /**
      * @param string[] $localRoleNames
      * @param list<RoleDto> $availableRoles
-     * @param UserEntityConfig $userConfig
      * @return list<RoleDto>
      */
     private function resolveRoles(array $localRoleNames, array $availableRoles, UserEntityConfig $userConfig): array

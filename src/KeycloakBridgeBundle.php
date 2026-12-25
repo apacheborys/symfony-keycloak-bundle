@@ -7,7 +7,6 @@ namespace Apacheborys\SymfonyKeycloakBridgeBundle;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClient;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClientFactory;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClientInterface;
-use Apacheborys\KeycloakPhpClient\Mapper\LocalKeycloakUserBridgeMapperInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtAcceptanceServiceInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtVerificationService;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtVerificationServiceInterface;

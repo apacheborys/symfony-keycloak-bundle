@@ -19,7 +19,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  */
 #[AsCommand(
     name: 'keycloak:signing-keys:refresh',
-    description: 'Fetch the Keycloak signing keys of the allowed issuers\' realms into the cache pool.',
+    description: "Fetch the Keycloak signing keys of the allowed issuers' realms into the cache pool.",
 )]
 final class RefreshSigningKeysCommand extends Command
 {

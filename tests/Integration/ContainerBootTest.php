@@ -34,20 +34,17 @@ final class ContainerBootTest extends KernelTestCase
      */
     private mixed $previousExceptionHandler = null;
 
-    #[Override]
     protected function setUp(): void
     {
         $this->previousExceptionHandler = set_exception_handler(
-            static function (Throwable $exception): void {
+            static function (Throwable $exception): never {
                 throw $exception;
             }
         );
         restore_exception_handler();
-
         parent::setUp();
     }
 
-    #[Override]
     protected function tearDown(): void
     {
         if ($this->previousExceptionHandler !== null) {
@@ -55,7 +52,6 @@ final class ContainerBootTest extends KernelTestCase
         } else {
             restore_exception_handler();
         }
-
         parent::tearDown();
     }
 
@@ -76,7 +72,7 @@ final class ContainerBootTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $container = static::getContainer();
+        $container = self::getContainer();
         $service = $container->get(KeycloakServiceInterface::class);
 
         self::assertInstanceOf(KeycloakService::class, $service);
@@ -102,7 +98,7 @@ final class ContainerBootTest extends KernelTestCase
     public function testContainerSeparatesAcceptanceAndTechnicalVerificationContracts(): void
     {
         self::bootKernel();
-        $container = static::getContainer();
+        $container = self::getContainer();
         $acceptance = $container->get(KeycloakJwtAcceptanceServiceInterface::class);
         $verification = $container->get(KeycloakJwtVerificationServiceInterface::class);
 
@@ -122,7 +118,7 @@ final class ContainerBootTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $container = static::getContainer();
+        $container = self::getContainer();
         $authenticator = $container->get(KeycloakJwtAuthenticator::class);
         $reflectionProperty = new \ReflectionProperty($authenticator, 'logger');
         $logger = $reflectionProperty->getValue($authenticator);
@@ -135,7 +131,7 @@ final class ContainerBootTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $container = static::getContainer();
+        $container = self::getContainer();
         $authenticator = $container->get(KeycloakJwtAuthenticator::class);
         $reflectionProperty = new \ReflectionProperty($authenticator, 'exposeInfrastructureFailureStatus');
 
@@ -146,7 +142,7 @@ final class ContainerBootTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $container = static::getContainer();
+        $container = self::getContainer();
         /**
          * @var LocalEntityMapper $mapper
          */
@@ -190,7 +186,7 @@ final class ContainerBootTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $container = static::getContainer();
+        $container = self::getContainer();
         /**
          * @var LocalEntityMapper $mapper
          */
@@ -206,7 +202,7 @@ final class ContainerBootTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $container = static::getContainer();
+        $container = self::getContainer();
         /**
          * @var LocalEntityMapper $localEntityMapper
          */
@@ -273,7 +269,7 @@ final class ContainerBootTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $container = static::getContainer();
+        $container = self::getContainer();
         /**
          * @var LocalEntityMapper $mapper
          */
@@ -292,7 +288,7 @@ final class ContainerBootTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $container = static::getContainer();
+        $container = self::getContainer();
         /**
          * @var LocalEntityMapper $mapper
          */
@@ -310,7 +306,7 @@ final class ContainerBootTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $container = static::getContainer();
+        $container = self::getContainer();
         /**
          * @var LocalEntityMapper $mapper
          */
@@ -331,7 +327,7 @@ final class ContainerBootTest extends KernelTestCase
     {
         self::bootKernel();
 
-        $container = static::getContainer();
+        $container = self::getContainer();
         /**
          * @var LocalEntityMapper $mapper
          */
