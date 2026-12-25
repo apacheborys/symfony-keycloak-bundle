@@ -217,7 +217,6 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
 
         $response = $authenticator->onAuthenticationFailure($request, $exception);
 
-        self::assertNotNull($response);
         self::assertSame(Response::HTTP_SERVICE_UNAVAILABLE, $response->getStatusCode());
         self::assertSame(
             [
@@ -251,7 +250,6 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
             ),
         );
 
-        self::assertNotNull($response);
         self::assertSame(Response::HTTP_SERVICE_UNAVAILABLE, $response->getStatusCode());
         self::assertSame(
             [
@@ -393,7 +391,6 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
             ),
         );
 
-        self::assertNotNull($response);
         $content = (string) $response->getContent();
 
         self::assertStringNotContainsString($rawJwt, $content);
@@ -489,7 +486,6 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
         );
         $response = $authenticator->onAuthenticationFailure($request, $exception);
 
-        self::assertNotNull($response);
         self::assertSame(Response::HTTP_UNAUTHORIZED, $response->getStatusCode());
         self::assertSame(
             [
@@ -586,7 +582,6 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
 
         $exception = self::catchAuthenticationFailure($authenticator, $request);
         $response = $authenticator->onAuthenticationFailure($request, $exception);
-        self::assertNotNull($response);
         self::assertSame(Response::HTTP_UNAUTHORIZED, $response->getStatusCode());
         self::assertStringNotContainsString($jwt, (string) $response->getContent());
     }
@@ -612,11 +607,11 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
         ?KeycloakJwtAcceptanceServiceInterface $acceptanceService = null,
     ): KeycloakJwtAuthenticator {
         return new KeycloakJwtAuthenticator(
-            jwtAcceptanceService: $acceptanceService ?? new class ($verificationResult) implements
+            jwtAcceptanceService: $acceptanceService ?? new readonly class ($verificationResult) implements
                 KeycloakJwtAcceptanceServiceInterface
             {
                 public function __construct(
-                    private readonly bool|\Throwable $verificationResult,
+                    private bool|\Throwable $verificationResult,
                 ) {
                 }
 
@@ -754,7 +749,6 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
             ),
         );
 
-        self::assertNotNull($response);
 
         return $response;
     }
