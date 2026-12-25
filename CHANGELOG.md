@@ -9,6 +9,14 @@ Design decisions behind these changes are recorded in
 [keycloak-cluster/docs/architecture](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/architecture/README.md)
 (ADR 0003–0008).
 
+## [Unreleased]
+
+### Changed (development only)
+
+- Line-coverage floor of 85 % (`composer test:coverage`, pcov; `scripts/check-coverage.php`). It only goes up.
+- Test kernels compile their container into a per-process directory, removed at exit: a container left by an
+  earlier run skipped the extension and compiler passes, so those tests depended on what ran before.
+
 ## [0.5.2] — 2026-12-25
 
 ### Fixed

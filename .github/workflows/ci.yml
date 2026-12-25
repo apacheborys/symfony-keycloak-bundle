@@ -26,6 +26,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           tools: composer
+          coverage: pcov
 
       - name: Pin Symfony ${{ matrix.symfony }}
         run: sed -i -E 's#"(symfony/[a-z-]+)": "[^"]+"#"\1": "${{ matrix.symfony }}.*"#' composer.json
@@ -49,3 +50,7 @@ jobs:
 
       - name: PHPUnit (with deprecations)
         run: ./vendor/bin/phpunit --display-phpunit-deprecations
+
+      - name: Line coverage floor (once)
+        if: ${{ matrix.php == '8.4' && matrix.symfony == '8.2' }}
+        run: composer test:coverage

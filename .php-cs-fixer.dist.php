@@ -29,6 +29,6 @@ return (new Config())
     ])
     ->setFinder(
         Finder::create()
-            ->in([__DIR__ . '/src', __DIR__ . '/tests'])
+            ->in([__DIR__ . '/src', __DIR__ . '/tests', __DIR__ . '/scripts'])
             ->append([__FILE__, __DIR__ . '/rector.php']),
     );

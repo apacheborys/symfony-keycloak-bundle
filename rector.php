@@ -8,6 +8,7 @@ return RectorConfig::configure()
     ->withPaths([
         __DIR__ . '/src',
         __DIR__ . '/tests',
+        __DIR__ . '/scripts',
     ])
     ->withPhpSets(php84: true)
     ->withPreparedSets(

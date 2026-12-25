@@ -30,11 +30,13 @@ use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\DependencyInjection\Reference;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpKernel\Kernel;
 
 final class TestKernel extends Kernel
 {
     use MicroKernelTrait;
+    private static bool $cleanupRegistered = false;
 
     /**
      * @param array<string, mixed> $keycloakOverrides top-level keycloak_bridge options replacing the defaults below
@@ -49,14 +51,27 @@ final class TestKernel extends Kernel
     }
 
     /**
+     * One cache directory per PHPUnit process: a container compiled by an earlier run would skip the bundle's
+     * extension and compiler passes, so those tests (and coverage) would depend on what ran before.
+     */
+    public static function runCacheRoot(): string
+    {
+        $root = sys_get_temp_dir() . '/keycloak-bridge-test/' . getmypid() . '/';
+        if (!self::$cleanupRegistered) {
+            self::$cleanupRegistered = true;
+            register_shutdown_function(static fn() => new Filesystem()->remove($root));
+        }
+
+        return $root;
+    }
+
+    /**
      * Kernels with different overrides must not share a compiled container.
      */
     #[Override]
     public function getCacheDir(): string
     {
-        return $this->keycloakOverrides === []
-            ? parent::getCacheDir()
-            : sys_get_temp_dir() . '/keycloak-bridge-test/' . md5(serialize($this->keycloakOverrides));
+        return self::runCacheRoot() . md5(serialize($this->keycloakOverrides));
     }
 
     #[Override]
