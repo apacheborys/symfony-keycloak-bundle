@@ -600,6 +600,132 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
         yield 'invalid audience type' => [['aud' => 42], false];
     }
 
+    /**
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function authorizationHeaders(): iterable
+    {
+        yield 'Bearer' => ['Bearer a.b.c', true];
+        yield 'scheme in lower case (RFC 9110: case-insensitive)' => ['bearer a.b.c', true];
+        yield 'several spaces' => ['Bearer    a.b.c', true];
+        yield 'another scheme' => ['Basic dXNlcjpwYXNz', false];
+        yield 'scheme not at the start' => ['xBearer a.b.c', false];
+        yield 'no token' => ['Bearer ', false];
+        yield 'blank token' => ['Bearer     ', false];
+        yield 'a line break inside' => ["Bearer a.b.c\nX-Injected: 1", false];
+        yield 'empty header' => ['', false];
+    }
+
+    #[DataProvider('authorizationHeaders')]
+    public function testSupportsOnlyABearerToken(string $header, bool $supported): void
+    {
+        $request = new Request(server: ['HTTP_AUTHORIZATION' => $header]);
+
+        self::assertSame($supported, $this->createAuthenticator(verificationResult: true)->supports($request));
+    }
+
+    public function testAuthenticateVerifiesTheTokenWithoutTheSurroundingSpaces(): void
+    {
+        $jwt = self::buildJwt(
+            issuer: 'https://example.test/realms/users-realm',
+            additionalPayloadClaims: ['external_user_id_test' => '  bridge.alice  '],
+        );
+        $verified = new \ArrayObject();
+        $acceptance = new readonly class ($verified) implements KeycloakJwtAcceptanceServiceInterface {
+            /** @param \ArrayObject<int, string> $verified */
+            public function __construct(private \ArrayObject $verified) {}
+
+            public function verifyJwt(string $jwt, array $allowedIssuers, array $allowedAudiences): bool
+            {
+                $this->verified[] = $jwt;
+
+                return true;
+            }
+        };
+        $request = new Request(server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $jwt . '   ']);
+
+        $passport = $this->createAuthenticator(verificationResult: true, acceptanceService: $acceptance)
+            ->authenticate($request);
+
+        self::assertSame([$jwt], $verified->getArrayCopy());
+        $user = $passport->getBadge(UserBadge::class);
+        self::assertInstanceOf(UserBadge::class, $user);
+        self::assertSame('alice', $user->getUserIdentifier(), 'trimmed, then the callsign stripped');
+    }
+
+    public function testAnIdentifierThatIsOnlyTheCallsignCountsAsMissing(): void
+    {
+        $request = new Request(server: ['HTTP_AUTHORIZATION' => 'Bearer ' . self::buildJwt(
+            issuer: 'https://example.test/realms/users-realm',
+            additionalPayloadClaims: ['external_user_id_test' => 'bridge. '],
+        )]);
+
+        $exception = self::catchAuthenticationFailure($this->createAuthenticator(verificationResult: true), $request);
+
+        self::assertSame(
+            KeycloakJwtAuthenticationException::identifierClaimMissing()->getReasonCode(),
+            $exception->getReasonCode(),
+        );
+    }
+
+    public function testInfrastructureFailuresExposeTheirStatusByDefault(): void
+    {
+        $authenticator = new KeycloakJwtAuthenticator(
+            jwtAcceptanceService: new readonly class implements KeycloakJwtAcceptanceServiceInterface {
+                public function verifyJwt(string $jwt, array $allowedIssuers, array $allowedAudiences): bool
+                {
+                    throw new KeycloakServerException(
+                        new KeycloakErrorContext(method: 'GET', uri: 'https://example.test', statusCode: 500),
+                    );
+                }
+            },
+            allowedIssuers: ['https://example.test/realms/users-realm'],
+            allowedAudiences: ['bridge-api'],
+            userEntityConfigs: [],
+            callsignValuePrefixer: new CallsignValuePrefixer('bridge'),
+        );
+        $request = new Request(server: ['HTTP_AUTHORIZATION' => 'Bearer ' . self::buildJwt(
+            issuer: 'https://example.test/realms/users-realm',
+        )]);
+
+        $failure = self::catchAuthenticationFailure($authenticator, $request);
+        $response = $authenticator->onAuthenticationFailure($request, $failure);
+
+        self::assertSame(Response::HTTP_SERVICE_UNAVAILABLE, $response->getStatusCode());
+    }
+
+    /**
+     * @return iterable<string, array{\Throwable, string}>
+     */
+    public static function keycloakFailuresAndLogLevels(): iterable
+    {
+        $context = new KeycloakErrorContext(method: 'GET', uri: 'https://example.test', statusCode: 400);
+
+        yield 'authentication' => [new KeycloakAuthenticationException($context), LogLevel::WARNING];
+        yield 'authorization' => [new KeycloakAuthorizationException($context), LogLevel::WARNING];
+        yield 'rate limit' => [new KeycloakRateLimitException($context), LogLevel::WARNING];
+        yield 'server' => [new KeycloakServerException($context), LogLevel::ERROR];
+        yield 'transport' => [new KeycloakTransportException($context), LogLevel::ERROR];
+        yield 'invalid response' => [new KeycloakInvalidResponseException($context), LogLevel::ERROR];
+    }
+
+    /**
+     * A rejected or throttled client is a warning; Keycloak or the network failing is an error.
+     */
+    #[DataProvider('keycloakFailuresAndLogLevels')]
+    public function testLogsAKeycloakFailureAtItsLevel(\Throwable $failure, string $level): void
+    {
+        $logger = new InMemoryLogger();
+        $request = new Request(server: ['HTTP_AUTHORIZATION' => 'Bearer ' . self::buildJwt(
+            issuer: 'https://example.test/realms/users-realm',
+        )]);
+
+        $authenticator = $this->createAuthenticator(verificationResult: $failure, logger: $logger);
+        self::catchAuthenticationFailure($authenticator, $request);
+
+        self::assertSame([$level], array_column($logger->records, 'level'));
+    }
+
     private function createAuthenticator(
         bool|\Throwable $verificationResult,
         ?LoggerInterface $logger = null,

@@ -142,4 +142,47 @@ final class LocalEntityMapperTest extends TestCase
             $dto->getAttributes(),
         );
     }
+
+    /**
+     * An update sends only what changed: an unchanged field is null, so Keycloak keeps its value.
+     */
+    public function testAnUpdateCarriesOnlyTheChangedProfileFields(): void
+    {
+        $mapper = $this->mapper();
+        $old = new LocalUser();
+
+        $unchanged = $mapper->prepareLocalUserDiffForKeycloakUserUpdate($old, new LocalUser())->getProfile()->toArray();
+        unset($unchanged['attributes']);
+        self::assertSame(['username' => 'local-username'], $unchanged);
+
+        $changed = $mapper->prepareLocalUserDiffForKeycloakUserUpdate($old, new LocalUser(
+            email: 'new@example.test',
+            emailVerified: false,
+            firstName: 'New',
+            lastName: 'Name',
+            enabled: false,
+        ))->getProfile()->toArray();
+        unset($changed['attributes']);
+        self::assertSame(
+            [
+                'username' => 'local-username',
+                'email' => 'new@example.test',
+                'emailVerified' => false,
+                'enabled' => false,
+                'firstName' => 'New',
+                'lastName' => 'Name',
+            ],
+            $changed,
+        );
+    }
+
+    private function mapper(): LocalEntityMapper
+    {
+        return new LocalEntityMapper(
+            userEntityConfigs: [new UserEntityConfig(realm: 'users-realm', className: LocalUser::class)],
+            clientId: 'bridge-client',
+            clientSecret: 'bridge-secret',
+            callsignValuePrefixer: new CallsignValuePrefixer('bridge'),
+        );
+    }
 }

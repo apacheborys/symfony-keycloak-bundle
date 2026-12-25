@@ -11,7 +11,17 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+### Changed
+
+- `KeycloakJwtAuthenticator::supports()` no longer parses the token, and the authenticator no longer stores the raw
+  and parsed token in the `_keycloak_bridge.jwt.*` request attributes (never documented). Which requests it
+  supports, and how it accepts or rejects them, is unchanged.
+
 ### Changed (development only)
+
+- Mutation testing with Infection for the security-critical code: `PasswordHashExporter`, the JWT authenticator and
+  user, the entity mapper, the callsign prefixer (`composer test:mutation`). The floor is 92 % MSI (covered code:
+  93 % at introduction) and only goes up. New tests pin the exporter to Symfony's own hasher defaults.
 
 - Line-coverage floor of 85 % (`composer test:coverage`, pcov; `scripts/check-coverage.php`). It only goes up.
 - Test kernels compile their container into a per-process directory, removed at exit: a container left by an
