@@ -20,7 +20,8 @@ The idea is:
 
 ## 0. Install
 
-Requires PHP 8.4 or newer (tested on 8.4, 8.5 and 8.6) and `keycloak-php-client` ^0.4.
+Requires PHP 8.4 or newer (tested on 8.4, 8.5 and 8.6), Symfony 7.4 and `keycloak-php-client` ^0.4. Symfony 8 is
+not supported yet: a new project needs `composer create-project symfony/skeleton:7.4.*`.
 
 Neither package is on Packagist yet. Add both VCS repositories to the application's `composer.json` before
 installing: Composer does not inherit repository definitions from dependencies. `no-api` makes Composer clone over
