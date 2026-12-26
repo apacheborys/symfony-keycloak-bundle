@@ -39,6 +39,8 @@ Then `bin/console keycloak:bootstrap` creates the identifier attribute `external
   Symfony user, roles, failure responses and what is logged.
 - [Moving users with their passwords](docs/migrating-passwords.md): `PasswordHashExporter` exports a Symfony user's
   password hash for Keycloak.
+- [Operating rules](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/stack.md): TLS for `base_url`, verified JWTs stay valid until they expire,
+  no password changes between export and cut-over, the supported Keycloak range.
 - Your own Keycloak client and its roles:
   [client setup](https://github.com/apacheborys/keycloak-php-client/blob/main/docs/keycloak-api-client-setup.md).
 
