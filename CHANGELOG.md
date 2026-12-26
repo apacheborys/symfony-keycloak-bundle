@@ -11,6 +11,16 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+## [0.5.3] — 2026-12-26
+
+Works with `keycloak-php-client` 0.5.2 and 0.6. Upgrade notes:
+
+- Client 0.6 no longer requires `php-http/discovery`. If your application uses it and got it only through the
+  client, require it yourself.
+- Code that read the undocumented `_keycloak_bridge.jwt.*` request attributes reads the token from the security
+  token instead (`KeycloakJwtUser`).
+- The deprecated members below still work; they are removed in 0.6.
+
 ### Deprecated
 
 - `KeycloakJwtAuthenticationException::signatureValidationFailed()` and `REASON_SIGNATURE_VALIDATION_FAILED`. The
@@ -18,7 +28,7 @@ Design decisions behind these changes are recorded in
 
 ### Changed
 
-- Requires `apacheborys/keycloak-php-client` ^0.5.2. That release accepts the `acr` "0" Keycloak issues for sessions
+- Requires `apacheborys/keycloak-php-client` ^0.5.2 or ^0.6. Release 0.5.2 accepts the `acr` "0" Keycloak issues for sessions
   re-used through the SSO cookie. The bundle's own checks of the role claims are gone, because the client checks
   them (0.5.1). `KeycloakJwtUser` is the one place that trims and deduplicates roles and adds `ROLE_USER`.
 - Declares what it uses: `psr/http-client`, `psr/http-factory`, `ramsey/uuid`, `symfony/cache` and
@@ -211,6 +221,11 @@ Requires keycloak-php-client 0.5.
   administrators only, and existing attributes are reconciled on bootstrap. Run bootstrap once after
   upgrading. See [GHSA-f9cc-wgh4-rmfq](https://github.com/apacheborys/symfony-keycloak-bundle/security/advisories/GHSA-f9cc-wgh4-rmfq).
 
+[Unreleased]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.3...HEAD
+[0.5.3]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.2...0.5.3
+[0.5.2]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.1...0.5.2
+[0.5.1]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.0...0.5.1
+[0.5.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.4.2...0.5.0
 [0.4.2]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.4.1...0.4.2
 [0.4.1]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.4.0...0.4.1
 [0.4.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.3.0...0.4.0

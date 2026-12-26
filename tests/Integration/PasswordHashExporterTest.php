@@ -143,13 +143,13 @@ final class PasswordHashExporterTest extends KernelTestCase
      */
     private function hash(PasswordHasherInterface $hasher, ?string $salt): string
     {
-        // @phpstan-ignore arguments.count
+        // @phpstan-ignore arguments.count (the salt argument the interface does not declare)
         return $hasher->hash(self::PASSWORD, $salt);
     }
 
     private function symfonyVerifies(PasswordHasherInterface $hasher, string $hash): bool
     {
-        // @phpstan-ignore arguments.count
+        // @phpstan-ignore arguments.count (the salt argument the interface does not declare)
         return $hasher->verify($hash, self::PASSWORD, self::SALT);
     }
 
