@@ -13,6 +13,9 @@ Design decisions behind these changes are recorded in
 
 ### Changed
 
+- Requires `apacheborys/keycloak-php-client` ^0.5.2. That release accepts the `acr` "0" Keycloak issues for sessions
+  re-used through the SSO cookie. The bundle's own checks of the role claims are gone, because the client checks
+  them (0.5.1). `KeycloakJwtUser` is the one place that trims and deduplicates roles and adds `ROLE_USER`.
 - Declares what it uses: `psr/http-client`, `psr/http-factory`, `ramsey/uuid`, `symfony/cache` and
   `symfony/password-hasher`. All of them already came in through the client or Symfony, so installs do not change.
 - `KeycloakJwtAuthenticator::supports()` no longer parses the token, and the authenticator no longer stores the raw

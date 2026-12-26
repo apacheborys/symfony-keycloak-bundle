@@ -5,7 +5,7 @@
     "type": "symfony-bundle",
     "require": {
         "php": "^8.4",
-        "apacheborys/keycloak-php-client": "^0.5",
+        "apacheborys/keycloak-php-client": "^0.5.2",
         "psr/http-client": "^1.0",
         "psr/http-factory": "^1.0",
         "psr/log": "^3.0",
