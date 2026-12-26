@@ -39,6 +39,9 @@ jobs:
           composer install --working-dir=.github/consumer
           --no-interaction --no-scripts --no-plugins --prefer-dist
 
+      - name: Dependencies (validate, normalize, audit, unused and shadow dependencies)
+        run: composer deps:check
+
       - name: Code style (PHP CS Fixer, PHP_CodeSniffer)
         run: composer cs:check
 
