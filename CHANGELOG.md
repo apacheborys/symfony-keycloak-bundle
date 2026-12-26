@@ -11,6 +11,15 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+## [0.5.4] — 2026-12-26
+
+Works with `keycloak-php-client` 0.5.2, 0.6 and 0.7. Client 0.7 checks the token type too; with the bundle's own
+check, older clients are covered as well.
+
+### Changed
+
+- Requires `apacheborys/keycloak-php-client` ^0.5.2, ^0.6 or ^0.7.
+
 ### Security
 
 - `KeycloakJwtAuthenticator` accepts only access tokens (`typ` "Bearer"). Keycloak signs ID tokens with the same
@@ -229,7 +238,8 @@ Requires keycloak-php-client 0.5.
   administrators only, and existing attributes are reconciled on bootstrap. Run bootstrap once after
   upgrading. See [GHSA-f9cc-wgh4-rmfq](https://github.com/apacheborys/symfony-keycloak-bundle/security/advisories/GHSA-f9cc-wgh4-rmfq).
 
-[Unreleased]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.3...HEAD
+[Unreleased]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.4...HEAD
+[0.5.4]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.3...0.5.4
 [0.5.3]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.2...0.5.3
 [0.5.2]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.1...0.5.2
 [0.5.1]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.0...0.5.1
