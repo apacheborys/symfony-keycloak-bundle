@@ -11,6 +11,11 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+### Deprecated
+
+- `KeycloakJwtAuthenticationException::signatureValidationFailed()` and `REASON_SIGNATURE_VALIDATION_FAILED`. The
+  bundle no longer emits them: a bad signature is reported as `token_validation_failed`. They will be removed in 0.6.
+
 ### Changed
 
 - Requires `apacheborys/keycloak-php-client` ^0.5.2. That release accepts the `acr` "0" Keycloak issues for sessions

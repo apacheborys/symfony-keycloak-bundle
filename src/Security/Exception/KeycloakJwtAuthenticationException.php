@@ -22,6 +22,7 @@ final class KeycloakJwtAuthenticationException extends AuthenticationException
     public const string REASON_MALFORMED_TOKEN = 'malformed_token';
     public const string REASON_UNSUPPORTED_ISSUER = 'unsupported_issuer';
     public const string REASON_TOKEN_VALIDATION_FAILED = 'token_validation_failed';
+    /** @deprecated since 0.5.3, not emitted (see signatureValidationFailed()). Removed in 0.6. */
     public const string REASON_SIGNATURE_VALIDATION_FAILED = 'signature_validation_failed';
     public const string REASON_IDENTIFIER_CLAIM_MISSING = 'identifier_claim_missing';
     public const string REASON_KEYCLOAK_AUTHENTICATION_FAILED = 'keycloak_authentication_failed';
@@ -80,6 +81,9 @@ final class KeycloakJwtAuthenticationException extends AuthenticationException
         );
     }
 
+    /**
+     * @deprecated since 0.5.3, not emitted: a bad signature is reported as token_validation_failed. Removed in 0.6.
+     */
     public static function signatureValidationFailed(): self
     {
         return new self(
