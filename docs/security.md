@@ -140,6 +140,7 @@ Authentication fails when:
 - there is no bearer token
 - the token is malformed
 - the issuer is not explicitly allowed, including an unlisted realm on the same host
+- the token is not an access token: `typ` is not `Bearer` (an ID or refresh token, for example)
 - `aud` is absent, malformed, or has no exact match in the audience allowlist
 - signature validation fails
 - the configured local identifier claim is missing from the payload

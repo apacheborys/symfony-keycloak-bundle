@@ -88,6 +88,17 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
             throw KeycloakJwtAuthenticationException::unsupportedIssuer();
         }
 
+        // Only access tokens. Keycloak signs ID tokens with the same key and issuer; client 0.7 checks this too,
+        // and the bundle checks it for older clients.
+        if ($jwt->getPayload()->getTyp() !== 'Bearer') {
+            $this->logger?->debug('Keycloak JWT acceptance failed: token type is not allowed.', [
+                'jwt_fingerprint' => sha1($rawJwt),
+                'reason' => 'token_type_not_allowed',
+            ]);
+
+            throw KeycloakJwtAuthenticationException::tokenValidationFailed();
+        }
+
         try {
             $verificationResult = $this->verifyTokenAcceptance($rawJwt);
         } catch (KeycloakException $exception) {

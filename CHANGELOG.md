@@ -11,6 +11,14 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+### Security
+
+- `KeycloakJwtAuthenticator` accepts only access tokens (`typ` "Bearer"). Keycloak signs ID tokens with the same
+  key and issuer, and their audience is the client, so a firewall whose `allowed_audiences` include its own client
+  id could have accepted an ID token. Until now only the client's required `scope` claim kept ID tokens out. Any
+  other type now fails with `token_validation_failed` before Keycloak is asked. The check works with every
+  supported client version. Audit finding A1, keycloak-cluster TASK-053.
+
 ## [0.5.3] — 2026-12-26
 
 Works with `keycloak-php-client` 0.5.2 and 0.6. Upgrade notes:
