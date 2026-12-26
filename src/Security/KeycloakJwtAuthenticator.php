@@ -191,42 +191,19 @@ final class KeycloakJwtAuthenticator extends AbstractAuthenticator implements Au
     }
 
     /**
+     * Realm and client roles as the token carries them. The client checks that both are lists of strings
+     * (JwtPayload, 0.5.1); KeycloakJwtUser trims, deduplicates and falls back to ROLE_USER.
+     *
      * @return list<string>
      */
     private function extractRoles(JsonWebToken $jwt): array
     {
-        $rawRoles = $jwt->getPayload()->getRealmAccess()['roles'];
-
+        $roles = $jwt->getPayload()->getRealmAccess()['roles'];
         foreach ($jwt->getPayload()->getResourceAccess() as $resourceAccess) {
-            foreach ($resourceAccess['roles'] as $resourceRole) {
-                // Claims are typed by PHPDoc only; a token may still carry a non-string role.
-                if (!is_string($resourceRole)) {
-                    continue;
-                }
-
-                $rawRoles[] = $resourceRole;
-            }
+            $roles = [...$roles, ...$resourceAccess['roles']];
         }
 
-        $roles = [];
-        foreach ($rawRoles as $rawRole) {
-            if (!is_string($rawRole)) {
-                continue;
-            }
-
-            $normalizedRole = trim($rawRole);
-            if ($normalizedRole === '') {
-                continue;
-            }
-
-            $roles[$normalizedRole] = true;
-        }
-
-        if ($roles === []) {
-            $roles['ROLE_USER'] = true;
-        }
-
-        return array_keys($roles);
+        return $roles;
     }
 
     private function extractBearerToken(Request $request): ?string
