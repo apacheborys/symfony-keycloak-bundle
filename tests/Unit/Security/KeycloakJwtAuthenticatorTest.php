@@ -167,6 +167,27 @@ final class KeycloakJwtAuthenticatorTest extends TestCase
         );
     }
 
+    public function testAuthenticateRejectsATokenThatIsNotAnAccessToken(): void
+    {
+        $acceptance = $this->createMock(KeycloakJwtAcceptanceServiceInterface::class);
+        $acceptance->expects(self::never())->method('verifyJwt');
+        $authenticator = $this->createAuthenticator(verificationResult: true, acceptanceService: $acceptance);
+        // An ID token: same issuer and key as an access token, but typ "ID".
+        $jwt = self::buildJwt(
+            issuer: 'https://example.test/realms/users-realm',
+            additionalPayloadClaims: ['typ' => 'ID', 'external_user_id' => 'bridge.some-external-user-id'],
+        );
+        $request = new Request(server: ['HTTP_AUTHORIZATION' => 'Bearer ' . $jwt]);
+
+        self::assertAuthenticationFailure(
+            authenticator: $authenticator,
+            request: $request,
+            expectedMessage: 'JWT validation failed.',
+            expectedReason: KeycloakJwtAuthenticationException::REASON_TOKEN_VALIDATION_FAILED,
+            expectedStatusCode: Response::HTTP_UNAUTHORIZED,
+        );
+    }
+
     public function testAuthenticateThrowsWhenJwtIsMalformed(): void
     {
         $authenticator = $this->createAuthenticator(verificationResult: true);
