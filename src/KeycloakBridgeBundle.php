@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle;
 
+use Apacheborys\KeycloakPhpClient\Event\KeycloakEventFeed;
+use Apacheborys\KeycloakPhpClient\Http\EventStoreHttpClientInterface;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClient;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClientFactory;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClientInterface;
@@ -19,16 +21,24 @@ use Apacheborys\KeycloakPhpClient\Service\KeycloakUserIdentifierAttributeService
 use Apacheborys\KeycloakPhpClient\Service\KeycloakUserManagementServiceInterface;
 use Apacheborys\KeycloakPhpClient\ValueObject\KeycloakClientConfig;
 use Apacheborys\KeycloakPhpClient\ValueObject\SigningKeyCachePolicy;
+use Apacheborys\KeycloakPhpClient\Webhook\WebhookSignatureVerifier;
 use Apacheborys\SymfonyKeycloakBridgeBundle\CacheWarmer\SigningKeysCacheWarmer;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\BootstrapCommand;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Command\EventsCatchUpCommand;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Command\EventsReconcileCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\RefreshSigningKeysCommand;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Controller\KeycloakEventWebhookController;
 use Apacheborys\SymfonyKeycloakBridgeBundle\DependencyInjection\Compiler\PasswordHasherMapPass;
 use Apacheborys\SymfonyKeycloakBridgeBundle\DependencyInjection\Compiler\SigningKeyCachePoolPass;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Event\CacheCatchUpCursorStore;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Event\CatchUpCursorStoreInterface;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Event\KeycloakEventHandler;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Factory\UserEntityConfigFactory;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Mapper\CallsignedLocalUserMapper;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Mapper\LocalEntityMapper;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Model\UserEntityConfig;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Password\PasswordHashExporter;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Routing\EventsRouteLoader;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Security\KeycloakJwtAuthenticator;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Service\Internal\CallsignValuePrefixer;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Service\KeycloakBootstrapper;
@@ -37,11 +47,17 @@ use Override;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
+use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
+use Symfony\Component\Config\Definition\Builder\TreeBuilder;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\DependencyInjection\Loader\Configurator\ReferenceConfigurator;
+use Symfony\Component\DependencyInjection\Loader\Configurator\ServicesConfigurator;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 
+use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
@@ -71,6 +87,25 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
  *      allowed_issuers: list<string>,
  *      allowed_audiences: list<string>,
  *      expose_infrastructure_failure_status: bool
+ *  },
+ *  events: array{
+ *      enabled: bool,
+ *      path: string,
+ *      secrets: list<string>,
+ *      tolerance: int,
+ *      dedupe_pool: string|null,
+ *      dedupe_ttl: int,
+ *      messenger_bus: string|null,
+ *      catch_up: array{
+ *          enabled: bool,
+ *          realm: string|null,
+ *          client_id: string|null,
+ *          client_secret: string|null,
+ *          overlap_ms: int,
+ *          cursor_store: string|null,
+ *          cursor_pool: string|null
+ *      },
+ *      reconcile: array{realm: string|null, local_user_iterator: string|null}
  *  },
  *  user_entities: array<string, array{
  *      realm: string,
@@ -186,6 +221,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
                         ->booleanNode('expose_infrastructure_failure_status')->defaultTrue()->end()
                     ->end()
                 ->end()
+                ->append($this->eventsNode())
                 ->arrayNode('user_entities')
                     ->useAttributeAsKey('class')
                     ->arrayPrototype()
@@ -391,6 +427,10 @@ final class KeycloakBridgeBundle extends AbstractBundle
             ->args(arguments: [service(serviceId: KeycloakBootstrapper::class)])
             ->tag(name: 'console.command');
 
+        if ($config['events']['enabled']) {
+            $this->loadEvents($config, $services);
+        }
+
         if ($config['user_entities'] === []) {
             return;
         }
@@ -465,5 +505,180 @@ final class KeycloakBridgeBundle extends AbstractBundle
                 )
                 ->tag(name: 'keycloak.local_user_mapper');
         }
+    }
+
+    private function eventsNode(): ArrayNodeDefinition
+    {
+        $node = new TreeBuilder('events')->getRootNode();
+        $node
+            ->info('Keycloak events from keycloak-event-delivery (TDD-004 §4.9). Off unless enabled.')
+            ->canBeEnabled()
+            ->children()
+                ->scalarNode('path')->defaultValue('/keycloak/events')->cannotBeEmpty()->end()
+                ->arrayNode('secrets')
+                    ->info('Webhook secrets: the current one and, while rotating, the previous one. Empty: no route.')
+                    ->performNoDeepMerging()
+                    ->stringPrototype()->cannotBeEmpty()->end()
+                    ->defaultValue([])
+                ->end()
+                ->integerNode('tolerance')->info('Replay window, seconds.')->min(1)->max(3600)->defaultValue(300)->end()
+                ->scalarNode('dedupe_pool')->info('Cache pool for event ids. Default: cache_pool.')
+                    ->defaultNull()
+                ->end()
+                ->integerNode('dedupe_ttl')
+                    ->info('Seconds an id is remembered; longer than the extension retries (about 3 days).')
+                    ->min(60)->defaultValue(KeycloakEventHandler::DEFAULT_DEDUPE_TTL)
+                ->end()
+                ->scalarNode('messenger_bus')
+                    ->info('Dispatch events to this Messenger bus instead of the event dispatcher.')
+                    ->defaultNull()
+                ->end()
+                ->arrayNode('catch_up')
+                    ->info("keycloak:events:catch-up over Keycloak's stored events (ADR 0015, Keycloak 26.8+).")
+                    ->canBeEnabled()
+                    ->children()
+                        ->scalarNode('realm')->info('Default: client_realm.')->defaultNull()->end()
+                        ->scalarNode('client_id')->info('A client with only view-events (and kc-admin-api).')
+                            ->defaultNull()
+                        ->end()
+                        ->scalarNode('client_secret')->defaultNull()->end()
+                        ->integerNode('overlap_ms')->min(0)->defaultValue(KeycloakEventFeed::DEFAULT_OVERLAP_MS)->end()
+                        ->scalarNode('cursor_store')->info('A CatchUpCursorStoreInterface service.')
+                            ->defaultNull()
+                        ->end()
+                        ->scalarNode('cursor_pool')
+                            ->info('Without cursor_store: a persistent cache pool for the cursor. Default: cache_pool.')
+                            ->defaultNull()
+                        ->end()
+                    ->end()
+                    ->validate()
+                        ->ifTrue(static fn(array $v): bool => $v['enabled'] === true
+                            && (!is_string($v['client_id']) || $v['client_id'] === ''
+                                || !is_string($v['client_secret']) || $v['client_secret'] === ''))
+                        ->thenInvalid('events.catch_up needs client_id and client_secret.')
+                    ->end()
+                ->end()
+                ->arrayNode('reconcile')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->scalarNode('realm')->info('Default: client_realm.')->defaultNull()->end()
+                        ->scalarNode('local_user_iterator')->info('A LocalUserIteratorInterface service.')
+                            ->defaultNull()
+                        ->end()
+                    ->end()
+                ->end()
+            ->end()
+        ;
+
+        return $node;
+    }
+
+    /**
+     * @param BridgeConfig $config
+     */
+    private function loadEvents(array $config, ServicesConfigurator $services): void
+    {
+        $events = $config['events'];
+        $pool = static function (?string $id) use ($config): ReferenceConfigurator {
+            $id ??= $config['cache_pool'];
+            if ($id === null) {
+                throw new InvalidConfigurationException(
+                    'keycloak_bridge.events needs a cache pool: set events.dedupe_pool, events.catch_up.cursor_pool '
+                    . 'or cache_pool.',
+                );
+            }
+
+            return service(serviceId: $id);
+        };
+
+        $services
+            ->set(id: KeycloakEventHandler::class)
+            ->args(arguments: [
+                $pool($events['dedupe_pool']),
+                service(serviceId: 'event_dispatcher')->nullOnInvalid(),
+                $events['messenger_bus'] !== null ? service(serviceId: $events['messenger_bus']) : null,
+                $events['dedupe_ttl'],
+            ]);
+
+        if ($events['secrets'] !== []) {
+            $services
+                ->set(id: KeycloakEventWebhookController::class)
+                ->args(arguments: [
+                    inline_service(class: WebhookSignatureVerifier::class)
+                        ->args(arguments: [service(serviceId: 'clock')->nullOnInvalid(), $events['tolerance']]),
+                    $events['secrets'],
+                    service(serviceId: KeycloakEventHandler::class),
+                    is_string($config['logger_service']) ? service(serviceId: $config['logger_service']) : null,
+                ])
+                ->public()
+                ->tag(name: 'controller.service_arguments');
+
+            $services
+                ->set(id: EventsRouteLoader::class)
+                ->args(arguments: [$events['path']])
+                ->tag(name: 'routing.loader');
+        }
+
+        $services
+            ->set(id: EventsReconcileCommand::class)
+            ->args(arguments: [
+                service(serviceId: KeycloakHttpClientInterface::class),
+                service(serviceId: KeycloakEventHandler::class),
+                $events['reconcile']['realm'] ?? $config['client_realm'],
+                $events['reconcile']['local_user_iterator'] !== null
+                    ? service(serviceId: $events['reconcile']['local_user_iterator'])
+                    : null,
+            ])
+            ->tag(name: 'console.command');
+
+        $catchUp = $events['catch_up'];
+        if (!$catchUp['enabled']) {
+            return;
+        }
+
+        $realm = $catchUp['realm'] ?? $config['client_realm'];
+        $services
+            ->set(id: 'keycloak_bridge.events.store_client', class: EventStoreHttpClientInterface::class)
+            ->factory(factory: [service(serviceId: KeycloakHttpClientFactory::class), 'createEventStoreHttpClient'])
+            ->args(arguments: [
+                inline_service(class: KeycloakClientConfig::class)->args(arguments: [
+                    $config['base_url'],
+                    $realm,
+                    $catchUp['client_id'],
+                    $catchUp['client_secret'],
+                ]),
+                $this->httpServiceRef($config['http_client_service'], ClientInterface::class),
+                $this->httpServiceRef($config['request_factory_service'], RequestFactoryInterface::class),
+                $this->httpServiceRef($config['stream_factory_service'], StreamFactoryInterface::class),
+                $config['cache_pool'] !== null ? service(serviceId: $config['cache_pool'])->nullOnInvalid() : null,
+            ]);
+
+        $services
+            ->set(id: KeycloakEventFeed::class)
+            ->args(arguments: [service(serviceId: 'keycloak_bridge.events.store_client'), $catchUp['overlap_ms']]);
+
+        if ($catchUp['cursor_store'] !== null) {
+            $services->alias(id: CatchUpCursorStoreInterface::class, referencedId: $catchUp['cursor_store']);
+        } else {
+            $services
+                ->set(id: CacheCatchUpCursorStore::class)
+                ->args(arguments: [$pool($catchUp['cursor_pool'])]);
+            $services->alias(id: CatchUpCursorStoreInterface::class, referencedId: CacheCatchUpCursorStore::class);
+        }
+
+        $services
+            ->set(id: EventsCatchUpCommand::class)
+            ->args(arguments: [
+                service(serviceId: KeycloakEventFeed::class),
+                service(serviceId: CatchUpCursorStoreInterface::class),
+                service(serviceId: KeycloakEventHandler::class),
+                $realm,
+            ])
+            ->tag(name: 'console.command');
+    }
+
+    private function httpServiceRef(?string $configured, string $default): ReferenceConfigurator
+    {
+        return service(serviceId: $configured ?? $default);
     }
 }

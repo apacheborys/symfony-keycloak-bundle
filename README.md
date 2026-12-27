@@ -37,6 +37,8 @@ Then `bin/console keycloak:bootstrap` creates the identifier attribute `external
   the signing-key cache, the services you can autowire.
 - [Security](docs/security.md): `KeycloakJwtAuthenticator` and the firewall, how the identifier claim becomes the
   Symfony user, roles, failure responses and what is logged.
+- [Keycloak events](docs/keycloak-events.md): user changes in Keycloak reach your listeners once, signed and
+  retried, with commands that fetch what was missed.
 - [Moving users with their passwords](docs/migrating-passwords.md): `PasswordHashExporter` exports a Symfony user's
   password hash for Keycloak.
 - [Operating rules](https://github.com/apacheborys/keycloak-cluster/blob/main/docs/stack.md): TLS for `base_url`, verified JWTs stay valid until they expire,

@@ -11,6 +11,19 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+Requires `keycloak-php-client` ^0.8. New dependencies: `psr/cache`, `psr/event-dispatcher`, `symfony/routing`
+(all already present in a Symfony application).
+
+### Added
+
+- `keycloak_bridge.events`: Keycloak user events from keycloak-event-delivery
+  ([Keycloak events](docs/keycloak-events.md), keycloak-cluster TASK-062). Off unless enabled.
+  - A webhook route (`type: keycloak_bridge_events`) that checks the signature, drops repeats and dispatches the
+    client's event classes (`UserCreated`, `UserDeleted`, …) to the event dispatcher or a Messenger bus.
+  - `keycloak:events:catch-up` reads Keycloak's stored events (26.8+) from a stored cursor.
+  - `keycloak:events:reconcile` dispatches `KeycloakUserReconciled` for every user and, with a
+    `LocalUserIteratorInterface`, `KeycloakUserMissing` for local users that Keycloak no longer has.
+
 ## [0.5.4] — 2026-12-26
 
 Works with `keycloak-php-client` 0.5.2, 0.6 and 0.7. Client 0.7 checks the token type too; with the bundle's own
