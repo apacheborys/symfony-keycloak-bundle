@@ -11,7 +11,9 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
-Requires `keycloak-php-client` ^0.8. New dependencies: `psr/cache`, `psr/event-dispatcher`, `symfony/routing`
+## [0.6.0] — 2026-12-27
+
+Requires `keycloak-php-client` ^0.8 (upgrade the client with the bundle). New dependencies: `psr/cache`, `psr/event-dispatcher`, `symfony/routing`
 (all already present in a Symfony application).
 
 ### Added
@@ -251,7 +253,8 @@ Requires keycloak-php-client 0.5.
   administrators only, and existing attributes are reconciled on bootstrap. Run bootstrap once after
   upgrading. See [GHSA-f9cc-wgh4-rmfq](https://github.com/apacheborys/symfony-keycloak-bundle/security/advisories/GHSA-f9cc-wgh4-rmfq).
 
-[Unreleased]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.4...HEAD
+[Unreleased]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.6.0...HEAD
+[0.6.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.4...0.6.0
 [0.5.4]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.3...0.5.4
 [0.5.3]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.2...0.5.3
 [0.5.2]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.1...0.5.2
