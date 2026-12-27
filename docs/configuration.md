@@ -141,6 +141,11 @@ working within `stale_grace`. The command and the web processes must share the p
 memory between the CLI and PHP-FPM, so do not use it for this pool (the container build log warns when the
 pool is APCu).
 
+## `events`
+
+Keycloak user events over a signed webhook, and the catch-up and reconcile commands. Off by default. Every
+option and the setup: [Keycloak events](keycloak-events.md).
+
 ## `user_entities`
 
 Each entry is keyed by class name:
