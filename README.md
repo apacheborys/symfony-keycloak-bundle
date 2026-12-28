@@ -10,6 +10,7 @@ Needs Symfony 7.4 or 8 and a user entity implementing `KeycloakUserInterface`; v
 
 ```bash
 composer config repositories.keycloak-php-client '{"type": "vcs", "url": "https://github.com/apacheborys/keycloak-php-client", "no-api": true}'
+composer config repositories.keycloak-bridge-core '{"type": "vcs", "url": "https://github.com/apacheborys/keycloak-bridge-core", "no-api": true}'
 composer config repositories.symfony-keycloak-bundle '{"type": "vcs", "url": "https://github.com/apacheborys/symfony-keycloak-bundle", "no-api": true}'
 composer require apacheborys/symfony-keycloak-bundle symfony/http-client nyholm/psr7
 ```
