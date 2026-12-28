@@ -168,7 +168,7 @@ Per-entity options:
 | `realm` | yes | none | Target Keycloak realm for this entity |
 | `attributes_map` | no | `[]` | Additional local property to Keycloak attribute mappings |
 | `role` | no | `{ allow_creation: false, prefix: '', suffix: '' }` | Entity-level role projection and auto-creation behavior |
-| `mapper` | no | `Apacheborys\SymfonyKeycloakBridgeBundle\Mapper\LocalEntityMapper` | Mapper service class for this entity |
+| `mapper` | no | `Apacheborys\KeycloakBridgeCore\Mapper\LocalEntityMapper` | Mapper service class for this entity |
 
 ### Bootstrap
 
@@ -187,7 +187,7 @@ non-zero. The service account needs the `realm-management` roles `manage-users`,
 The bundle never changes the realm configuration on its own: `createUser()`, `updateUser()` and `loginUser()` do
 not touch the user profile or the mappers. Only bootstrap does.
 
-From code, `Apacheborys\SymfonyKeycloakBridgeBundle\Service\KeycloakBootstrapper` offers the same:
+From code, `Apacheborys\KeycloakBridgeCore\Bootstrap\KeycloakBootstrapper` offers the same:
 `bootstrap(App\Entity\User::class)`, or the parts `ensureUserIdentifierAttribute()` and
 `ensureConfiguredAttributes()`.
 
@@ -404,7 +404,7 @@ You can autowire these interfaces directly:
 - `Apacheborys\KeycloakPhpClient\Service\KeycloakUserManagementServiceInterface`
 - `Apacheborys\KeycloakPhpClient\Service\KeycloakRealmServiceInterface`
 - `Apacheborys\SymfonyKeycloakBridgeBundle\Security\KeycloakJwtAuthenticator`
-- `Apacheborys\SymfonyKeycloakBridgeBundle\Service\KeycloakBootstrapper`
+- `Apacheborys\KeycloakBridgeCore\Bootstrap\KeycloakBootstrapper`
 
 `KeycloakJwtAcceptanceServiceInterface` resolves to `KeycloakService` and requires
 `verifyJwt($jwt, $allowedIssuers, $allowedAudiences)`. The authenticator uses this contract.

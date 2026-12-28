@@ -5,17 +5,16 @@
     "type": "symfony-bundle",
     "require": {
         "php": "^8.4",
+        "apacheborys/keycloak-bridge-core": "^0.1",
         "apacheborys/keycloak-php-client": "^0.8",
-        "psr/cache": "^3.0",
-        "psr/event-dispatcher": "^1.0",
         "psr/http-client": "^1.0",
         "psr/http-factory": "^1.0",
         "psr/log": "^3.0",
-        "ramsey/uuid": "^4.7 || ^5.0",
         "symfony/cache": "^7.4 || ^8.0",
         "symfony/config": "^7.4 || ^8.0",
         "symfony/console": "^7.4 || ^8.0",
         "symfony/dependency-injection": "^7.4 || ^8.0",
+        "symfony/event-dispatcher": "^7.4 || ^8.0",
         "symfony/framework-bundle": "^7.4 || ^8.0",
         "symfony/http-foundation": "^7.4 || ^8.0",
         "symfony/http-kernel": "^7.4 || ^8.0",
@@ -34,7 +33,9 @@
         "phpstan/phpstan-deprecation-rules": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpunit/phpunit": "^13.5",
+        "psr/event-dispatcher": "^1.0",
         "psr/http-message": "^1.0 || ^2.0",
+        "ramsey/uuid": "^4.7 || ^5.0",
         "rector/rector": "^2.9",
         "shipmonk/composer-dependency-analyser": "^1.8",
         "squizlabs/php_codesniffer": "^4.0",
@@ -49,13 +50,20 @@
         {
             "type": "vcs",
             "url": "https://github.com/apacheborys/keycloak-php-client"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/apacheborys/keycloak-bridge-core"
         }
     ],
     "prefer-stable": true,
     "autoload": {
         "psr-4": {
             "Apacheborys\\SymfonyKeycloakBridgeBundle\\": "src/"
-        }
+        },
+        "files": [
+            "src/deprecated-aliases.php"
+        ]
     },
     "autoload-dev": {
         "psr-4": {
@@ -96,6 +104,6 @@
             "@php -d pcov.enabled=1 vendor/bin/phpunit --coverage-clover build/coverage/clover.xml",
             "@php scripts/check-coverage.php build/coverage/clover.xml 85"
         ],
-        "test:mutation": "@php -d pcov.enabled=1 vendor/bin/infection --no-progress --show-mutations=0 --filter=src/Password/PasswordHashExporter.php,src/Security/KeycloakJwtAuthenticator.php,src/Security/KeycloakJwtUser.php,src/Mapper/LocalEntityMapper.php,src/Service/Internal/CallsignValuePrefixer.php,src/Event/KeycloakEventHandler.php,src/Event/CacheCatchUpCursorStore.php,src/Controller/KeycloakEventWebhookController.php,src/Command/EventsCatchUpCommand.php,src/Command/EventsReconcileCommand.php"
+        "test:mutation": "@php -d pcov.enabled=1 vendor/bin/infection --no-progress --show-mutations=0 --filter=src/Password/PasswordHashExporter.php,src/Security/KeycloakJwtAuthenticator.php,src/Security/KeycloakJwtUser.php,src/Security/Exception/KeycloakJwtAuthenticationException.php,src/Event/MessengerEventSink.php,src/Event/EventDispatcherSink.php,src/DependencyInjection/Compiler/DeprecatedServiceIdsPass.php,src/Controller/KeycloakEventWebhookController.php,src/Command/EventsCatchUpCommand.php,src/Command/EventsReconcileCommand.php"
     }
 }

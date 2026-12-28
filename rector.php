@@ -27,8 +27,6 @@ return RectorConfig::configure()
         // `=== null` says what it means; an instanceof against the declared type adds nothing.
         \Rector\CodeQuality\Rector\If_\ExplicitNullableObjectInstanceRector::class,
         \Rector\Instanceof_\Rector\Ternary\FlipNegatedTernaryInstanceofRector::class,
-        // A cast inside an assertion hides the value's real type.
-        \Rector\PHPUnit\CodeQuality\Rector\MethodCall\StringCastAssertStringContainsStringRector::class,
         // Narrowing a return type away from the implemented interface's type adds nothing.
         \Rector\DeadCode\Rector\FunctionLike\NarrowWideUnionReturnTypeRector::class,
         // Named arguments are ordered for the reader, not by the signature.

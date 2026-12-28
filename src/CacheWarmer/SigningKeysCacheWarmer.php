@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\CacheWarmer;
 
-use Apacheborys\SymfonyKeycloakBridgeBundle\Service\SigningKeyRefresher;
+use Apacheborys\KeycloakBridgeCore\SigningKeys\SigningKeyRefresher;
 use Override;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpKernel\CacheWarmer\CacheWarmerInterface;

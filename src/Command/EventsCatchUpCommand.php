@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Command;
 
+use Apacheborys\KeycloakBridgeCore\Events\EventsCatchUp;
 use Apacheborys\KeycloakPhpClient\Event\EventFeedCursor;
 use Apacheborys\KeycloakPhpClient\Event\EventFeedUnsupportedException;
-use Apacheborys\KeycloakPhpClient\Event\KeycloakEventFeed;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Event\CatchUpCursorStoreInterface;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Event\EventHandling;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Event\KeycloakEventHandler;
 use DateTimeImmutable;
 use Exception;
 use Override;
@@ -31,9 +28,7 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 final class EventsCatchUpCommand extends Command
 {
     public function __construct(
-        private readonly KeycloakEventFeed $feed,
-        private readonly CatchUpCursorStoreInterface $cursors,
-        private readonly KeycloakEventHandler $handler,
+        private readonly EventsCatchUp $catchUp,
         private readonly string $defaultRealm,
     ) {
         parent::__construct();
@@ -71,28 +66,13 @@ final class EventsCatchUpCommand extends Command
             return Command::INVALID;
         }
 
-        $maxPages = (int) $maxPages;
-
-        $cursor = $this->cursors->load($realm) ?? $this->startingPoint($input, $io, $realm);
+        $cursor = $this->catchUp->storedCursor($realm) ?? $this->startingPoint($input, $io, $realm);
         if ($cursor === null) {
             return Command::FAILURE;
         }
 
-        $dispatched = 0;
-        $duplicates = 0;
-        $pages = 0;
         try {
-            do {
-                $page = $this->feed->read($realm, $cursor);
-                foreach ($page->getEvents() as $event) {
-                    $this->handler->handle($event) === EventHandling::Dispatched ? ++$dispatched : ++$duplicates;
-                }
-
-                // Saved only once the page's events are handled: a crash replays them, it does not lose them.
-                $cursor = $page->getCursor();
-                $this->cursors->save($realm, $cursor);
-                ++$pages;
-            } while ($page->hasMore() && ($maxPages === 0 || $pages < $maxPages));
+            $result = $this->catchUp->run($realm, $cursor, (int) $maxPages);
         } catch (EventFeedUnsupportedException $exception) {
             $io->error($exception->getMessage() . ' Run keycloak:events:reconcile instead.');
 
@@ -102,9 +82,9 @@ final class EventsCatchUpCommand extends Command
         $io->writeln(sprintf(
             'Realm %s: %d dispatched, %d duplicates, cursor at %s.',
             $realm,
-            $dispatched,
-            $duplicates,
-            new DateTimeImmutable('@' . intdiv($cursor->getTimeMs(), 1000))->format(DATE_ATOM),
+            $result->getDispatched(),
+            $result->getDuplicates(),
+            new DateTimeImmutable('@' . intdiv($result->getCursor()->getTimeMs(), 1000))->format(DATE_ATOM),
         ));
 
         return Command::SUCCESS;

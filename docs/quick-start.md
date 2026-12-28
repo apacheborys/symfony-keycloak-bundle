@@ -113,7 +113,7 @@ declare(strict_types=1);
 
 namespace App\Keycloak;
 
-use Apacheborys\SymfonyKeycloakBridgeBundle\Service\KeycloakBootstrapper;
+use Apacheborys\KeycloakBridgeCore\Bootstrap\KeycloakBootstrapper;
 use App\Entity\User;
 
 final readonly class KeycloakSetup

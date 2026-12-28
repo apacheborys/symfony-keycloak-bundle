@@ -4,6 +4,19 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle;
 
+use Apacheborys\KeycloakBridgeCore\Bootstrap\KeycloakBootstrapper;
+use Apacheborys\KeycloakBridgeCore\Callsign\CallsignValuePrefixer;
+use Apacheborys\KeycloakBridgeCore\Config\UserEntityConfig;
+use Apacheborys\KeycloakBridgeCore\Config\UserEntityConfigFactory;
+use Apacheborys\KeycloakBridgeCore\Events\CacheCatchUpCursorStore;
+use Apacheborys\KeycloakBridgeCore\Events\CatchUpCursorStoreInterface;
+use Apacheborys\KeycloakBridgeCore\Events\EventsCatchUp;
+use Apacheborys\KeycloakBridgeCore\Events\EventsReconciler;
+use Apacheborys\KeycloakBridgeCore\Events\KeycloakEventHandler;
+use Apacheborys\KeycloakBridgeCore\Events\WebhookRequestHandler;
+use Apacheborys\KeycloakBridgeCore\Mapper\CallsignedLocalUserMapper;
+use Apacheborys\KeycloakBridgeCore\Mapper\LocalEntityMapper;
+use Apacheborys\KeycloakBridgeCore\SigningKeys\SigningKeyRefresher;
 use Apacheborys\KeycloakPhpClient\Event\KeycloakEventFeed;
 use Apacheborys\KeycloakPhpClient\Http\EventStoreHttpClientInterface;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClient;
@@ -28,21 +41,14 @@ use Apacheborys\SymfonyKeycloakBridgeBundle\Command\EventsCatchUpCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\EventsReconcileCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\RefreshSigningKeysCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Controller\KeycloakEventWebhookController;
+use Apacheborys\SymfonyKeycloakBridgeBundle\DependencyInjection\Compiler\DeprecatedServiceIdsPass;
 use Apacheborys\SymfonyKeycloakBridgeBundle\DependencyInjection\Compiler\PasswordHasherMapPass;
 use Apacheborys\SymfonyKeycloakBridgeBundle\DependencyInjection\Compiler\SigningKeyCachePoolPass;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Event\CacheCatchUpCursorStore;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Event\CatchUpCursorStoreInterface;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Event\KeycloakEventHandler;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Factory\UserEntityConfigFactory;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Mapper\CallsignedLocalUserMapper;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Mapper\LocalEntityMapper;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Model\UserEntityConfig;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Event\EventDispatcherSink;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Event\MessengerEventSink;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Password\PasswordHashExporter;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Routing\EventsRouteLoader;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Security\KeycloakJwtAuthenticator;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Service\Internal\CallsignValuePrefixer;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Service\KeycloakBootstrapper;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Service\SigningKeyRefresher;
 use Override;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
@@ -136,6 +142,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
 
         $container->addCompilerPass(new SigningKeyCachePoolPass());
         $container->addCompilerPass(new PasswordHasherMapPass());
+        $container->addCompilerPass(new DeprecatedServiceIdsPass());
     }
 
     #[Override]
@@ -441,22 +448,25 @@ final class KeycloakBridgeBundle extends AbstractBundle
         foreach ($config['user_entities'] as $className => $userEntityConfig) {
             $normalizedClassName = str_replace('\\\\', '\\', $className);
             $mapperClass = str_replace('\\\\', '\\', $userEntityConfig['mapper']);
+            // A 0.6 config may still name the mapper by its old class name (deprecated, removed in 0.8.0).
+            $mapperClass = DeprecatedServiceIdsPass::IDS[$mapperClass] ?? $mapperClass;
 
             $services
                 ->set(
                     id: 'keycloak_bridge.user_entity_config.' . str_replace('\\', '_', $normalizedClassName),
                     class: UserEntityConfig::class,
                 )
-                ->factory(factory: [service(serviceId: UserEntityConfigFactory::class), 'create'])
+                // fromArray() holds the defaults; the tree above validates first, for its messages.
+                ->factory(factory: [UserEntityConfig::class, 'fromArray'])
                 ->args(
                     arguments: [
-                        $userEntityConfig['realm'],
                         $normalizedClassName,
-                        $userEntityConfig['role']['allow_creation'],
-                        $userEntityConfig['role']['prefix'],
-                        $userEntityConfig['role']['suffix'],
-                        $mapperClass,
-                        $userEntityConfig['attributes_map'],
+                        [
+                            'realm' => $userEntityConfig['realm'],
+                            'attributes_map' => $userEntityConfig['attributes_map'],
+                            'role' => $userEntityConfig['role'],
+                            'mapper' => $mapperClass,
+                        ],
                     ],
                 )
                 ->tag(name: 'keycloak.user_entity_config');
@@ -591,25 +601,29 @@ final class KeycloakBridgeBundle extends AbstractBundle
             return service(serviceId: $id);
         };
 
+        $sink = $events['messenger_bus'] !== null
+            ? inline_service(class: MessengerEventSink::class)
+                ->args(arguments: [service(serviceId: $events['messenger_bus'])])
+            : inline_service(class: EventDispatcherSink::class)
+                ->args(arguments: [service(serviceId: 'event_dispatcher')]);
         $services
             ->set(id: KeycloakEventHandler::class)
-            ->args(arguments: [
-                $pool($events['dedupe_pool']),
-                service(serviceId: 'event_dispatcher')->nullOnInvalid(),
-                $events['messenger_bus'] !== null ? service(serviceId: $events['messenger_bus']) : null,
-                $events['dedupe_ttl'],
-            ]);
+            ->args(arguments: [$pool($events['dedupe_pool']), $sink, $events['dedupe_ttl']]);
 
         if ($events['secrets'] !== []) {
             $services
-                ->set(id: KeycloakEventWebhookController::class)
+                ->set(id: WebhookRequestHandler::class)
                 ->args(arguments: [
                     inline_service(class: WebhookSignatureVerifier::class)
                         ->args(arguments: [service(serviceId: 'clock')->nullOnInvalid(), $events['tolerance']]),
                     $events['secrets'],
                     service(serviceId: KeycloakEventHandler::class),
                     is_string($config['logger_service']) ? service(serviceId: $config['logger_service']) : null,
-                ])
+                ]);
+
+            $services
+                ->set(id: KeycloakEventWebhookController::class)
+                ->args(arguments: [service(serviceId: WebhookRequestHandler::class)])
                 ->public()
                 ->tag(name: 'controller.service_arguments');
 
@@ -620,14 +634,20 @@ final class KeycloakBridgeBundle extends AbstractBundle
         }
 
         $services
-            ->set(id: EventsReconcileCommand::class)
+            ->set(id: EventsReconciler::class)
             ->args(arguments: [
                 service(serviceId: KeycloakHttpClientInterface::class),
                 service(serviceId: KeycloakEventHandler::class),
-                $events['reconcile']['realm'] ?? $config['client_realm'],
                 $events['reconcile']['local_user_iterator'] !== null
                     ? service(serviceId: $events['reconcile']['local_user_iterator'])
                     : null,
+            ]);
+
+        $services
+            ->set(id: EventsReconcileCommand::class)
+            ->args(arguments: [
+                service(serviceId: EventsReconciler::class),
+                $events['reconcile']['realm'] ?? $config['client_realm'],
             ])
             ->tag(name: 'console.command');
 
@@ -667,13 +687,16 @@ final class KeycloakBridgeBundle extends AbstractBundle
         }
 
         $services
-            ->set(id: EventsCatchUpCommand::class)
+            ->set(id: EventsCatchUp::class)
             ->args(arguments: [
                 service(serviceId: KeycloakEventFeed::class),
                 service(serviceId: CatchUpCursorStoreInterface::class),
                 service(serviceId: KeycloakEventHandler::class),
-                $realm,
-            ])
+            ]);
+
+        $services
+            ->set(id: EventsCatchUpCommand::class)
+            ->args(arguments: [service(serviceId: EventsCatchUp::class), $realm])
             ->tag(name: 'console.command');
     }
 

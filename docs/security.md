@@ -88,7 +88,7 @@ Typical result:
 
 The recommended way to prepare that claim in Keycloak is:
 
-- `Apacheborys\SymfonyKeycloakBridgeBundle\Service\KeycloakBootstrapper::ensureUserIdentifierAttribute()`
+- `Apacheborys\KeycloakBridgeCore\Bootstrap\KeycloakBootstrapper::ensureUserIdentifierAttribute()`
 
 ## Role Extraction
 

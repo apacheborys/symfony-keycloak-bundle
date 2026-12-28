@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Unit\Command;
 
+use Apacheborys\KeycloakBridgeCore\SigningKeys\SigningKeyRefresher;
 use Apacheborys\KeycloakPhpClient\DTO\Response\Oidc\JwksDto;
 use Apacheborys\KeycloakPhpClient\Http\Test\TestKeycloakHttpClient;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\RefreshSigningKeysCommand;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Service\SigningKeyRefresher;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Symfony\Component\Console\Command\Command;

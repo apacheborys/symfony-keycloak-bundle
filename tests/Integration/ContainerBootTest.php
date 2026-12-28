@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Integration;
 
+use Apacheborys\KeycloakBridgeCore\Bootstrap\KeycloakBootstrapper;
+use Apacheborys\KeycloakBridgeCore\Config\UserEntityConfig;
+use Apacheborys\KeycloakBridgeCore\Jwt\JwtRequestAuthenticator;
+use Apacheborys\KeycloakBridgeCore\Mapper\LocalEntityMapper;
 use Apacheborys\KeycloakPhpClient\DTO\RoleDto;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClientInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtAcceptanceServiceInterface;
@@ -12,10 +16,7 @@ use Apacheborys\KeycloakPhpClient\Service\KeycloakJwtVerificationServiceInterfac
 use Apacheborys\KeycloakPhpClient\Service\KeycloakService;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakServiceInterface;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakUserIdentifierAttributeServiceInterface;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Mapper\LocalEntityMapper;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Model\UserEntityConfig;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Security\KeycloakJwtAuthenticator;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Service\KeycloakBootstrapper;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Kernel\TestKernel;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\CustomMappedUser;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\InMemoryLogger;
@@ -105,7 +106,7 @@ final class ContainerBootTest extends KernelTestCase
         self::assertSame($container->get(KeycloakServiceInterface::class), $acceptance);
         self::assertInstanceOf(KeycloakJwtVerificationService::class, $verification);
         self::assertNotSame($acceptance, $verification);
-        $authenticator = $container->get(KeycloakJwtAuthenticator::class);
+        $authenticator = self::coreAuthenticator($container->get(KeycloakJwtAuthenticator::class));
         $acceptanceProperty = new \ReflectionProperty($authenticator, 'jwtAcceptanceService');
         $issuerProperty = new \ReflectionProperty($authenticator, 'allowedIssuers');
         $audienceProperty = new \ReflectionProperty($authenticator, 'allowedAudiences');
@@ -119,7 +120,7 @@ final class ContainerBootTest extends KernelTestCase
         self::bootKernel();
 
         $container = self::getContainer();
-        $authenticator = $container->get(KeycloakJwtAuthenticator::class);
+        $authenticator = self::coreAuthenticator($container->get(KeycloakJwtAuthenticator::class));
         $reflectionProperty = new \ReflectionProperty($authenticator, 'logger');
         $logger = $reflectionProperty->getValue($authenticator);
 
@@ -383,5 +384,17 @@ final class ContainerBootTest extends KernelTestCase
         self::assertCount(2, $rolesDto->getRoles());
         self::assertSame('bridge.payment.ROLE_USER.svc', $rolesDto->getRoles()[0]->getName());
         self::assertSame('bridge.payment.ROLE_ADMIN.svc', $rolesDto->getRoles()[1]->getName());
+    }
+
+    /**
+     * The bundle's authenticator wraps the core's, which holds the acceptance settings (TDD-005 §4.3).
+     */
+    private static function coreAuthenticator(mixed $authenticator): JwtRequestAuthenticator
+    {
+        self::assertInstanceOf(KeycloakJwtAuthenticator::class, $authenticator);
+        $core = new \ReflectionProperty($authenticator, 'authenticator')->getValue($authenticator);
+        self::assertInstanceOf(JwtRequestAuthenticator::class, $core);
+
+        return $core;
     }
 }

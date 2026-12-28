@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Unit\CacheWarmer;
 
+use Apacheborys\KeycloakBridgeCore\SigningKeys\SigningKeyRefresher;
 use Apacheborys\KeycloakPhpClient\DTO\Response\Oidc\JwksDto;
 use Apacheborys\KeycloakPhpClient\Http\Test\TestKeycloakHttpClient;
 use Apacheborys\SymfonyKeycloakBridgeBundle\CacheWarmer\SigningKeysCacheWarmer;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Service\SigningKeyRefresher;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\InMemoryLogger;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Security\Exception;
 
+use Apacheborys\KeycloakBridgeCore\Jwt\JwtAuthenticationFailure;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakAuthenticationException;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakAuthorizationException;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakException;
@@ -22,7 +23,7 @@ final class KeycloakJwtAuthenticationException extends AuthenticationException
     public const string REASON_MALFORMED_TOKEN = 'malformed_token';
     public const string REASON_UNSUPPORTED_ISSUER = 'unsupported_issuer';
     public const string REASON_TOKEN_VALIDATION_FAILED = 'token_validation_failed';
-    /** @deprecated since 0.5.3, not emitted (see signatureValidationFailed()). Removed in 0.6. */
+    /** @deprecated since 0.5.3, not emitted (see signatureValidationFailed()). Removed in 0.8.0. */
     public const string REASON_SIGNATURE_VALIDATION_FAILED = 'signature_validation_failed';
     public const string REASON_IDENTIFIER_CLAIM_MISSING = 'identifier_claim_missing';
     public const string REASON_KEYCLOAK_AUTHENTICATION_FAILED = 'keycloak_authentication_failed';
@@ -82,7 +83,7 @@ final class KeycloakJwtAuthenticationException extends AuthenticationException
     }
 
     /**
-     * @deprecated since 0.5.3, not emitted: a bad signature is reported as token_validation_failed. Removed in 0.6.
+     * @deprecated since 0.5.3, not emitted: a bad signature is reported as token_validation_failed. Removed in 0.8.0.
      */
     public static function signatureValidationFailed(): self
     {
@@ -99,6 +100,20 @@ final class KeycloakJwtAuthenticationException extends AuthenticationException
             messageKey: 'Configured JWT user identifier attribute is missing.',
             reasonCode: self::REASON_IDENTIFIER_CLAIM_MISSING,
             statusCode: Response::HTTP_UNAUTHORIZED,
+        );
+    }
+
+    /**
+     * The core's failure as this exception: the same message, reason and status. The previous exception is the
+     * failure's own (the client's exception or the parse error), as when the bundle raised it itself.
+     */
+    public static function fromFailure(JwtAuthenticationFailure $failure): self
+    {
+        return new self(
+            messageKey: $failure->getReason()->message(),
+            reasonCode: $failure->getReason()->value,
+            statusCode: $failure->statusCode(),
+            previous: $failure->getPrevious(),
         );
     }
 
