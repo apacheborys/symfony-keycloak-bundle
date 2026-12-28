@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Unit\Command;
 
+use Apacheborys\KeycloakBridgeCore\Events\EventsCatchUp;
+use Apacheborys\KeycloakBridgeCore\Events\KeycloakEventHandler;
+use Apacheborys\KeycloakBridgeCore\Events\Psr14EventSink;
 use Apacheborys\KeycloakPhpClient\Event\EventFeedCursor;
 use Apacheborys\KeycloakPhpClient\Event\KeycloakEventFeed;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakErrorContext;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakTransportException;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\EventsCatchUpCommand;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Event\KeycloakEventHandler;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\Event\Envelopes;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\Event\InMemoryCursorStore;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\Event\InMemoryEventStore;
@@ -33,7 +35,7 @@ final class EventsCatchUpCommandTest extends TestCase
         $this->store = new InMemoryEventStore();
         $this->cursors = new InMemoryCursorStore();
         $this->dispatcher = new RecordingDispatcher();
-        $this->handler = new KeycloakEventHandler(new ArrayAdapter(), $this->dispatcher);
+        $this->handler = new KeycloakEventHandler(new ArrayAdapter(), new Psr14EventSink($this->dispatcher));
     }
 
     public function testAsksForAStartingPointWhenNoCursorIsStored(): void
@@ -157,9 +159,7 @@ final class EventsCatchUpCommandTest extends TestCase
     private function tester(?KeycloakEventFeed $feed = null): CommandTester
     {
         return new CommandTester(new EventsCatchUpCommand(
-            $feed ?? new KeycloakEventFeed($this->store),
-            $this->cursors,
-            $this->handler,
+            new EventsCatchUp($feed ?? new KeycloakEventFeed($this->store), $this->cursors, $this->handler),
             'demo',
         ));
     }

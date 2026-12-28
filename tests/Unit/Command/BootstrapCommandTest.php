@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Unit\Command;
 
+use Apacheborys\KeycloakBridgeCore\Bootstrap\KeycloakBootstrapper;
+use Apacheborys\KeycloakBridgeCore\Config\UserEntityConfig;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\BootstrapCommand;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Model\UserEntityConfig;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Service\KeycloakBootstrapper;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\CustomMappedUser;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\LocalUser;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Unit\Service\Stub\CapturingUserIdentifierAttributeService;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\Service\CapturingUserIdentifierAttributeService;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;

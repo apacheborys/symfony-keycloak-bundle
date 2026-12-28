@@ -15,6 +15,10 @@
         {
             "type": "vcs",
             "url": "https://github.com/apacheborys/keycloak-php-client"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/apacheborys/keycloak-bridge-core"
         }
     ]
 }

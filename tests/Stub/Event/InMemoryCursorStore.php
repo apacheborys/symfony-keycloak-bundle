@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\Event;
 
+use Apacheborys\KeycloakBridgeCore\Events\CatchUpCursorStoreInterface;
 use Apacheborys\KeycloakPhpClient\Event\EventFeedCursor;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Event\CatchUpCursorStoreInterface;
 
 final class InMemoryCursorStore implements CatchUpCursorStoreInterface
 {

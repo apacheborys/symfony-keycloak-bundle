@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Unit\Controller;
 
+use Apacheborys\KeycloakBridgeCore\Events\KeycloakEventHandler;
+use Apacheborys\KeycloakBridgeCore\Events\Psr14EventSink;
+use Apacheborys\KeycloakBridgeCore\Events\WebhookRequestHandler;
 use Apacheborys\KeycloakPhpClient\Webhook\WebhookSignatureVerifier;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Controller\KeycloakEventWebhookController;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Event\KeycloakEventHandler;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\Event\Envelopes;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\Event\RecordingDispatcher;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\InMemoryLogger;
@@ -123,8 +125,10 @@ final class KeycloakEventWebhookControllerTest extends TestCase
 
     public function testWorksWithoutALogger(): void
     {
-        $handler = new KeycloakEventHandler(new ArrayAdapter(), new RecordingDispatcher());
-        $controller = new KeycloakEventWebhookController(new WebhookSignatureVerifier(), [Envelopes::SECRET], $handler);
+        $handler = new KeycloakEventHandler(new ArrayAdapter(), new Psr14EventSink(new RecordingDispatcher()));
+        $controller = new KeycloakEventWebhookController(
+            new WebhookRequestHandler(new WebhookSignatureVerifier(), [Envelopes::SECRET], $handler),
+        );
 
         $response = $controller($this->request(Envelopes::body(), 'wrong-secret-0123456789'));
         $malformed = $controller($this->request('{}'));
@@ -134,8 +138,10 @@ final class KeycloakEventWebhookControllerTest extends TestCase
 
         $failing = new RecordingDispatcher();
         $failing->failures = 1;
-        $handler = new KeycloakEventHandler(new ArrayAdapter(), $failing);
-        $controller = new KeycloakEventWebhookController(new WebhookSignatureVerifier(), [Envelopes::SECRET], $handler);
+        $handler = new KeycloakEventHandler(new ArrayAdapter(), new Psr14EventSink($failing));
+        $controller = new KeycloakEventWebhookController(
+            new WebhookRequestHandler(new WebhookSignatureVerifier(), [Envelopes::SECRET], $handler),
+        );
         self::assertSame(500, $controller($this->request(Envelopes::body()))->getStatusCode());
     }
 
@@ -149,12 +155,12 @@ final class KeycloakEventWebhookControllerTest extends TestCase
         $this->dispatcher = $dispatcher ?? new RecordingDispatcher();
         $this->logger = new InMemoryLogger();
 
-        return new KeycloakEventWebhookController(
+        return new KeycloakEventWebhookController(new WebhookRequestHandler(
             new WebhookSignatureVerifier(),
             $secrets,
-            new KeycloakEventHandler(new ArrayAdapter(), $this->dispatcher),
+            new KeycloakEventHandler(new ArrayAdapter(), new Psr14EventSink($this->dispatcher)),
             $this->logger,
-        );
+        ));
     }
 
     private function request(string $body, string $secret = Envelopes::SECRET, ?string $eventId = null): Request

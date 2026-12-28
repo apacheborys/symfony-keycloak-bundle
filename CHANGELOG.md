@@ -11,6 +11,72 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-28
+
+The bundle now runs on [`apacheborys/keycloak-bridge-core`](https://github.com/apacheborys/keycloak-bridge-core)
+^0.1. The core holds the code that has no Symfony in it, so the Laravel bridge can share it (keycloak-cluster ADR 0016,
+TDD-005 §4.3). Configuration keys, service ids, command names, the route, HTTP answers and log messages are
+unchanged.
+
+### Upgrade
+
+- **Apps that only configure the bundle** change nothing.
+- **Classes moved to the core.** The old names still work until 0.8.0: `src/deprecated-aliases.php` declares
+  them when Composer's autoloader loads. They are declared eagerly because `instanceof`, `catch` and parameter
+  types never autoload a class. Switch your `use` lines to the new names:
+
+  | 0.6 name (`Apacheborys\SymfonyKeycloakBridgeBundle\…`) | Core name (`Apacheborys\KeycloakBridgeCore\…`) |
+  |---|---|
+  | `Event\CacheCatchUpCursorStore`, `Event\CatchUpCursorStoreInterface`, `Event\EventHandling`, `Event\KeycloakEventHandler`, `Event\KeycloakUserMissing`, `Event\KeycloakUserReconciled`, `Event\LocalUserIteratorInterface` | `Events\…` (same class names) |
+  | `Model\UserEntityConfig`, `Model\UserEntityAttributeConfig`, `Factory\UserEntityConfigFactory` | `Config\…` |
+  | `Mapper\LocalEntityMapper`, `Mapper\CallsignedLocalUserMapper` | `Mapper\…` |
+  | `Service\Internal\CallsignValuePrefixer` | `Callsign\CallsignValuePrefixer` |
+  | `Service\KeycloakBootstrapper` | `Bootstrap\KeycloakBootstrapper` |
+  | `Service\SigningKeyRefresher` | `SigningKeys\SigningKeyRefresher` |
+
+  The aliases carry no `@deprecated` tag, so static analysis does not flag the old names. This table and the
+  removal in 0.8.0 are the notice.
+- **Service ids.** The 0.6 ids of the moved services, for example
+  `Apacheborys\SymfonyKeycloakBridgeBundle\Service\Internal\CallsignValuePrefixer`, stay as deprecated aliases
+  of the new ids until 0.8.0. A service that type-hints an old name is still autowired, and Symfony logs a
+  deprecation for it. A `mapper:` given by the old `LocalEntityMapper` name still means the bundle's mapper.
+- **Listeners.** Symfony names an event after its object's class, and the class alias does not change that. So
+  `KeycloakUserReconciled` and `KeycloakUserMissing` are now dispatched under their core names. Until 0.8.0 they
+  are dispatched under the old names too, with a deprecation, but only when an app listens there. This is the new
+  `Event\EventDispatcherSink`.
+- **Messenger handlers (manual step).** With `events.messenger_bus` set, Messenger finds handlers and routing by
+  the message's class. A handler or `routing` entry that names `KeycloakUserReconciled` or `KeycloakUserMissing`
+  by its old name no longer matches. Switch it to the core name when you upgrade. The client's event classes
+  (`UserCreated`, …) did not move, so their handlers are not affected.
+- **Constructors that changed.** The container builds all of these. Only an app that builds one itself changes
+  that call:
+  - `KeycloakEventHandler(pool, sink, ttl)`: an `EventSinkInterface` replaces the dispatcher and the bus.
+    `Psr14EventSink` wraps an event dispatcher, and the bundle's `Event\MessengerEventSink` wraps a bus.
+  - `UserEntityAttributeConfig` takes a property reader as its last argument. It defaults to the reflection
+    reader of 0.6.
+  - `KeycloakEventWebhookController(WebhookRequestHandler)`.
+  - `EventsCatchUpCommand(EventsCatchUp, realm)` and `EventsReconcileCommand(EventsReconciler, realm)`.
+- **Dependencies.** The bundle no longer requires `psr/cache`, `psr/event-dispatcher` and `ramsey/uuid`
+  directly, because the core requires them. It now requires `symfony/event-dispatcher`, which
+  FrameworkBundle already installs.
+- **New repository.** The bundle requires `apacheborys/keycloak-bridge-core` ^0.1, which is not on Packagist yet.
+  Add its VCS repository to the application before `composer update`, as in
+  [quick-start](docs/quick-start.md#0-install): Composer does not inherit repositories from dependencies.
+
+### Changed
+
+- `KeycloakJwtAuthenticator` keeps its 0.6 constructor and builds the core's `JwtRequestAuthenticator` from it.
+- The JWT checks, the webhook's answers and the catch-up and reconcile loops are the core's. The tests in this
+  repository are unchanged apart from their imports and constructors.
+  - `KeycloakJwtAuthenticationException::fromFailure()` turns the core's failure into the bundle's exception,
+    with the same message, reason and status.
+  - The deprecated `signature_validation_failed` reason and its factory are now removed in 0.8.0, together with
+    the aliases. They were announced for removal in 0.6, but were not removed then.
+- `UserEntityConfig` refuses a blank realm. The Config tree already refused one, so only a config built by hand
+  can see this.
+- The user entity configs are built with `UserEntityConfig::fromArray()`, so the defaults live in one place. The
+  tree still validates first, for its messages.
+
 ## [0.6.0] — 2026-12-27
 
 Requires `keycloak-php-client` ^0.8 (upgrade the client with the bundle). New dependencies: `psr/cache`, `psr/event-dispatcher`, `symfony/routing`
@@ -253,7 +319,8 @@ Requires keycloak-php-client 0.5.
   administrators only, and existing attributes are reconciled on bootstrap. Run bootstrap once after
   upgrading. See [GHSA-f9cc-wgh4-rmfq](https://github.com/apacheborys/symfony-keycloak-bundle/security/advisories/GHSA-f9cc-wgh4-rmfq).
 
-[Unreleased]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.6.0...HEAD
+[Unreleased]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.7.0...HEAD
+[0.7.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.4...0.6.0
 [0.5.4]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.3...0.5.4
 [0.5.3]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.2...0.5.3

@@ -128,6 +128,10 @@ of guessing: if a cursor was stored before, its store was emptied, so also run t
 
 ### `keycloak:events:reconcile`
 
+Since 0.7.0, `KeycloakUserReconciled`, `KeycloakUserMissing`, `LocalUserIteratorInterface` and
+`CatchUpCursorStoreInterface` live in `Apacheborys\KeycloakBridgeCore\Events\` (keycloak-bridge-core). The old
+`Apacheborys\SymfonyKeycloakBridgeBundle\Event\` names work until 0.8.0 (see the CHANGELOG).
+
 Reads every user of the realm and dispatches `KeycloakUserReconciled` (realm and the full `KeycloakUser`) for
 each, so a listener can bring the local copy up to date. Works on every supported Keycloak version, uses the
 bundle's main client, and is safe to repeat. Run it after the extension was off, after the

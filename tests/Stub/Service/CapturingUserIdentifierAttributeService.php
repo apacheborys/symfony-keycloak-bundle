@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Unit\Service\Stub;
+namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\Service;
 
 use Apacheborys\KeycloakPhpClient\DTO\Request\Realm\UserProfile\EnsureUserIdentifierAttributeDto;
 use Apacheborys\KeycloakPhpClient\Service\KeycloakUserIdentifierAttributeServiceInterface;

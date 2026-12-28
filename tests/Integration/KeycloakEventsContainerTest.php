@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Integration;
 
+use Apacheborys\KeycloakBridgeCore\Events\KeycloakEventHandler;
 use Apacheborys\KeycloakPhpClient\Event\UserCreated;
 use Apacheborys\KeycloakPhpClient\Webhook\WebhookSignatureVerifier;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Event\KeycloakEventHandler;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Kernel\EventsKernel;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Kernel\TestKernel;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\Event\Envelopes;

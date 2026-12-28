@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Command;
 
-use Apacheborys\SymfonyKeycloakBridgeBundle\Service\SigningKeyRefresher;
+use Apacheborys\KeycloakBridgeCore\SigningKeys\SigningKeyRefresher;
 use Override;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;

@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Unit\Command;
 
+use Apacheborys\KeycloakBridgeCore\Events\EventsReconciler;
+use Apacheborys\KeycloakBridgeCore\Events\KeycloakEventHandler;
+use Apacheborys\KeycloakBridgeCore\Events\KeycloakUserMissing;
+use Apacheborys\KeycloakBridgeCore\Events\KeycloakUserReconciled;
+use Apacheborys\KeycloakBridgeCore\Events\LocalUserIteratorInterface;
+use Apacheborys\KeycloakBridgeCore\Events\Psr14EventSink;
 use Apacheborys\KeycloakPhpClient\DTO\Request\User\GetUserByIdDto;
 use Apacheborys\KeycloakPhpClient\DTO\Request\User\SearchUsersDto;
 use Apacheborys\KeycloakPhpClient\Entity\KeycloakUser;
@@ -11,10 +17,6 @@ use Apacheborys\KeycloakPhpClient\Exception\KeycloakErrorContext;
 use Apacheborys\KeycloakPhpClient\Exception\KeycloakNotFoundException;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClientInterface;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\EventsReconcileCommand;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Event\KeycloakEventHandler;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Event\KeycloakUserMissing;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Event\KeycloakUserReconciled;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Event\LocalUserIteratorInterface;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\Event\RecordingDispatcher;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Cache\Adapter\ArrayAdapter;
@@ -132,10 +134,12 @@ final class EventsReconcileCommandTest extends TestCase
         });
 
         return new CommandTester(new EventsReconcileCommand(
-            $keycloak,
-            new KeycloakEventHandler(new ArrayAdapter(), $this->dispatcher),
+            new EventsReconciler(
+                $keycloak,
+                new KeycloakEventHandler(new ArrayAdapter(), new Psr14EventSink($this->dispatcher)),
+                $local,
+            ),
             'demo',
-            $local,
         ));
     }
 
