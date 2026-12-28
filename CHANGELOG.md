@@ -11,6 +11,8 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-12-28
+
 The bundle now runs on [`apacheborys/keycloak-bridge-core`](https://github.com/apacheborys/keycloak-bridge-core)
 ^0.1. The core holds the code that has no Symfony in it, so the Laravel bridge can share it (keycloak-cluster ADR 0016,
 TDD-005 §4.3). Configuration keys, service ids, command names, the route, HTTP answers and log messages are
@@ -57,6 +59,9 @@ unchanged.
 - **Dependencies.** The bundle no longer requires `psr/cache`, `psr/event-dispatcher` and `ramsey/uuid`
   directly, because the core requires them. It now requires `symfony/event-dispatcher`, which
   FrameworkBundle already installs.
+- **New repository.** The bundle requires `apacheborys/keycloak-bridge-core` ^0.1, which is not on Packagist yet.
+  Add its VCS repository to the application before `composer update`, as in
+  [quick-start](docs/quick-start.md#0-install): Composer does not inherit repositories from dependencies.
 
 ### Changed
 
@@ -314,7 +319,8 @@ Requires keycloak-php-client 0.5.
   administrators only, and existing attributes are reconciled on bootstrap. Run bootstrap once after
   upgrading. See [GHSA-f9cc-wgh4-rmfq](https://github.com/apacheborys/symfony-keycloak-bundle/security/advisories/GHSA-f9cc-wgh4-rmfq).
 
-[Unreleased]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.6.0...HEAD
+[Unreleased]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.7.0...HEAD
+[0.7.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.4...0.6.0
 [0.5.4]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.3...0.5.4
 [0.5.3]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.2...0.5.3
