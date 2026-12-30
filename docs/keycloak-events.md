@@ -183,9 +183,10 @@ Or with cron: `*/10 * * * * bin/console keycloak:events:catch-up`.
 Each run takes a lock per job and realm, so two runs never read from the same cursor: a run that finds the lock
 held prints `Realm demo: another run holds the lock; skipped.` and exits 0. The lock is `symfony/lock`'s
 `lock.factory`: install `symfony/lock` and set `framework.lock` (Symfony 8 sets it once the package is installed,
-Symfony 7.4 needs it, for example `lock: '%env(LOCK_DSN)%'`). With several hosts give it a shared store (Redis, a
-database). Without a lock factory the commands warn and run unguarded. A crashed run holds
-the lock for at most `lock_ttl` seconds.
+Symfony 7.4 needs it, for example `lock: '%env(LOCK_DSN)%'`). The default store, `flock`, keeps runs apart on one
+host only: with several hosts give it a shared store (`postgresql+advisory://…`, Redis). Without a lock factory the
+commands warn and run unguarded. A crashed run holds an expiring lock (Redis, a database table) for at most
+`lock_ttl` seconds; `flock` and PostgreSQL advisory locks go with the process.
 
 Every run records its outcome in the cache. `keycloak:events:status` says when the job last succeeded and exits 1
 when that is older than `--max-age` (default `30m`), so a monitor or a health check can call it:
