@@ -5,8 +5,8 @@
     "type": "symfony-bundle",
     "require": {
         "php": "^8.4",
-        "apacheborys/keycloak-bridge-core": "^0.1",
-        "apacheborys/keycloak-php-client": "^0.8",
+        "apacheborys/keycloak-bridge-core": "^0.1 || ^0.2",
+        "apacheborys/keycloak-php-client": "^0.8 || ^0.9",
         "psr/http-client": "^1.0",
         "psr/http-factory": "^1.0",
         "psr/log": "^3.0",

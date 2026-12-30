@@ -11,6 +11,19 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+## [0.7.1] — 2026-12-30
+
+### Changed
+
+- Accepts keycloak-bridge-core 0.2 and keycloak-php-client 0.9 as well as 0.1 and 0.8
+  (`^0.1 || ^0.2`, `^0.8 || ^0.9`), so a Symfony app can run the same core and client as the Laravel bridge 0.2
+  and the Yii3 bridge (keycloak-cluster TASK-081). The bundle uses only API that both lines have. No code changed.
+
+### Documentation
+
+- The quick start asks for a PSR-18 client with timeouts, and shows the framework client behind `Psr18Client`.
+  Without them, a key fetch during a Keycloak outage waits 60 s (keycloak-cluster post-M7 audit C2).
+
 ## [0.7.0] — 2026-12-28
 
 The bundle now runs on [`apacheborys/keycloak-bridge-core`](https://github.com/apacheborys/keycloak-bridge-core)
@@ -319,7 +332,8 @@ Requires keycloak-php-client 0.5.
   administrators only, and existing attributes are reconciled on bootstrap. Run bootstrap once after
   upgrading. See [GHSA-f9cc-wgh4-rmfq](https://github.com/apacheborys/symfony-keycloak-bundle/security/advisories/GHSA-f9cc-wgh4-rmfq).
 
-[Unreleased]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.7.0...HEAD
+[Unreleased]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.7.1...HEAD
+[0.7.1]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.7.0...0.7.1
 [0.7.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.4...0.6.0
 [0.5.4]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.5.3...0.5.4

@@ -17,11 +17,27 @@ The idea is:
   `Psr\Http\Client\ClientInterface`,
   `Psr\Http\Message\RequestFactoryInterface`,
   `Psr\Http\Message\StreamFactoryInterface`
+- that PSR-18 client has timeouts. A `Psr18Client` built without arguments has none, and while Keycloak is down a
+  request that needs a signing key waits `default_socket_timeout` (60 s by default). Wrap the framework client:
+
+  ```yaml
+  # config/packages/framework.yaml
+  framework:
+      http_client:
+          default_options:
+              timeout: 5        # connect and idle
+              max_duration: 10  # in all, as the Laravel and Yii3 bridges
+  # config/services.yaml
+  services:
+      Psr\Http\Client\ClientInterface:
+          class: Symfony\Component\HttpClient\Psr18Client
+          arguments: ['@http_client']
+  ```
 
 ## 0. Install
 
-Requires PHP 8.4 or newer (tested on 8.4, 8.5 and 8.6), Symfony 7.4 or 8, `keycloak-php-client` 0.8 and
-`keycloak-bridge-core` 0.1.
+Requires PHP 8.4 or newer (tested on 8.4, 8.5 and 8.6), Symfony 7.4 or 8, `keycloak-php-client` 0.8 or 0.9 and
+`keycloak-bridge-core` 0.1 or 0.2.
 
 None of the packages is on Packagist yet. Add the three VCS repositories to the application's `composer.json`
 before installing: Composer does not inherit repository definitions from dependencies. `no-api` makes Composer clone
