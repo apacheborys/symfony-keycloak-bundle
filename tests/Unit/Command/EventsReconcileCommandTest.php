@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Unit\Command;
 
+use Apacheborys\KeycloakBridgeCore\Events\CacheJobStatusStore;
 use Apacheborys\KeycloakBridgeCore\Events\EventsReconciler;
+use Apacheborys\KeycloakBridgeCore\Events\JobRunner;
 use Apacheborys\KeycloakBridgeCore\Events\KeycloakEventHandler;
 use Apacheborys\KeycloakBridgeCore\Events\KeycloakUserMissing;
 use Apacheborys\KeycloakBridgeCore\Events\KeycloakUserReconciled;
@@ -140,6 +142,7 @@ final class EventsReconcileCommandTest extends TestCase
                 $local,
             ),
             'demo',
+            new JobRunner(new CacheJobStatusStore(new ArrayAdapter())),
         ));
     }
 

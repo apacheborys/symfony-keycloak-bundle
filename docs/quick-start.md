@@ -36,8 +36,8 @@ The idea is:
 
 ## 0. Install
 
-Requires PHP 8.4 or newer (tested on 8.4, 8.5 and 8.6), Symfony 7.4 or 8, `keycloak-php-client` 0.8 or 0.9 and
-`keycloak-bridge-core` 0.1 or 0.2.
+Requires PHP 8.4 or newer (tested on 8.4, 8.5 and 8.6), Symfony 7.4 or 8, `keycloak-php-client` 0.9 and
+`keycloak-bridge-core` 0.3.
 
 None of the packages is on Packagist yet. Add the three VCS repositories to the application's `composer.json`
 before installing: Composer does not inherit repository definitions from dependencies. `no-api` makes Composer clone

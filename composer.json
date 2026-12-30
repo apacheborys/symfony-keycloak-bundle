@@ -5,8 +5,9 @@
     "type": "symfony-bundle",
     "require": {
         "php": "^8.4",
-        "apacheborys/keycloak-bridge-core": "^0.1 || ^0.2",
-        "apacheborys/keycloak-php-client": "^0.8 || ^0.9",
+        "apacheborys/keycloak-bridge-core": "dev-feat/task-082-scheduled-catch-up as 0.3.0",
+        "apacheborys/keycloak-php-client": "^0.9",
+        "psr/clock": "^1.0",
         "psr/http-client": "^1.0",
         "psr/http-factory": "^1.0",
         "psr/log": "^3.0",
@@ -14,7 +15,6 @@
         "symfony/config": "^7.4 || ^8.0",
         "symfony/console": "^7.4 || ^8.0",
         "symfony/dependency-injection": "^7.4 || ^8.0",
-        "symfony/event-dispatcher": "^7.4 || ^8.0",
         "symfony/framework-bundle": "^7.4 || ^8.0",
         "symfony/http-foundation": "^7.4 || ^8.0",
         "symfony/http-kernel": "^7.4 || ^8.0",
@@ -40,10 +40,12 @@
         "shipmonk/composer-dependency-analyser": "^1.8",
         "squizlabs/php_codesniffer": "^4.0",
         "symfony/filesystem": "^7.4 || ^8.0",
+        "symfony/lock": "^7.4 || ^8.0",
         "symfony/messenger": "^7.4 || ^8.0",
         "symfony/security-bundle": "^7.4 || ^8.0"
     },
     "suggest": {
+        "symfony/lock": "To keep catch-up and reconcile runs apart (framework.lock, keycloak_bridge.events.lock_factory)",
         "symfony/messenger": "To dispatch Keycloak events as Messenger messages (events.messenger_bus)"
     },
     "repositories": [
@@ -60,10 +62,7 @@
     "autoload": {
         "psr-4": {
             "Apacheborys\\SymfonyKeycloakBridgeBundle\\": "src/"
-        },
-        "files": [
-            "src/deprecated-aliases.php"
-        ]
+        }
     },
     "autoload-dev": {
         "psr-4": {

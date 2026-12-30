@@ -11,6 +11,43 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+### Upgrade from 0.7
+
+- Requires keycloak-bridge-core 0.3 and keycloak-php-client 0.9 (`^0.3`, `^0.9`).
+- The names deprecated in 0.7.0 are gone. Use the core's: `Apacheborys\KeycloakBridgeCore\Events\`
+  `KeycloakEventHandler`, `KeycloakUserReconciled`, `KeycloakUserMissing`, `LocalUserIteratorInterface`,
+  `CatchUpCursorStoreInterface`, `Apacheborys\KeycloakBridgeCore\Mapper\LocalEntityMapper`, and
+  `Apacheborys\KeycloakBridgeCore\Model\UserEntityConfig`, `UserEntityAttributeConfig`. A listener of the old
+  `Apacheborys\SymfonyKeycloakBridgeBundle\Event\KeycloakUserReconciled` or `KeycloakUserMissing` no longer
+  receives anything: listen to the core's classes. A `user_entities.*.mapper` that names the old mapper class
+  fails at boot.
+- `KeycloakJwtAuthenticationException::REASON_SIGNATURE_VALIDATION_FAILED` and `signatureValidationFailed()` are
+  gone; neither was emitted since 0.5.3 (a bad signature is `token_validation_failed`).
+- `keycloak:events:catch-up` and `keycloak:events:reconcile` take a lock when the app has `lock.factory`
+  (`symfony/lock` with `framework.lock`; Symfony 8 sets it once the package is installed); a run that finds it held
+  exits 0 without doing anything. Give the lock a shared store when several hosts run them.
+
+### Added
+
+- Scheduled catch-up (keycloak-cluster TDD-007): the catch-up and the reconcile run through the core's
+  `JobRunner`, one run per job and realm at a time under `symfony/lock` (`lock.factory`, or
+  `events.lock_factory`), each outcome kept in the cache (`events.status_store`, `events.status_pool`).
+- `keycloak:events:status [--job=catch-up|reconcile] [--realm=] [--max-age=30m]`: when the job last succeeded,
+  the last failure, and exit 1 when no run succeeded within `--max-age`.
+- `events.lock_ttl` (default 900 s): how long a crashed run can hold the lock.
+- A Symfony Scheduler and cron recipe in `docs/keycloak-events.md`.
+
+### Changed
+
+- A catch-up without a stored cursor and without `--since` or `--from-start` is recorded as a failed run, so
+  `keycloak:events:status` shows it.
+- The default sink is the core's `Psr14EventSink`, without the 0.7 dispatch under the old event names.
+
+### Removed
+
+- `src/deprecated-aliases.php`, `DeprecatedServiceIdsPass`, `EventDispatcherSink` and the deprecated reason code
+  (see "Upgrade from 0.7").
+
 ## [0.7.1] — 2026-12-30
 
 ### Changed

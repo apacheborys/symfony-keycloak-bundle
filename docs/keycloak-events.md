@@ -122,15 +122,15 @@ bin/console keycloak:events:catch-up --since=2026-12-01   # or from a date
 bin/console keycloak:events:catch-up --from-start         # or everything Keycloak still keeps
 ```
 
-After that run it on a schedule without options, for example every 5 minutes. `--max-pages=N` stops after N
-reads of about 500 events; the next run goes on from there. Without a stored cursor the command fails instead
-of guessing: if a cursor was stored before, its store was emptied, so also run the reconcile.
+After that run it on a schedule without options, for example every 10 minutes (see "On a schedule" below).
+`--max-pages=N` stops after N reads of about 500 events; the next run goes on from there. Without a stored cursor
+the command fails instead of guessing: if a cursor was stored before, its store was emptied, so also run the
+reconcile.
 
 ### `keycloak:events:reconcile`
 
-Since 0.7.0, `KeycloakUserReconciled`, `KeycloakUserMissing`, `LocalUserIteratorInterface` and
-`CatchUpCursorStoreInterface` live in `Apacheborys\KeycloakBridgeCore\Events\` (keycloak-bridge-core). The old
-`Apacheborys\SymfonyKeycloakBridgeBundle\Event\` names work until 0.8.0 (see the CHANGELOG).
+`KeycloakUserReconciled`, `KeycloakUserMissing`, `LocalUserIteratorInterface` and `CatchUpCursorStoreInterface`
+live in `Apacheborys\KeycloakBridgeCore\Events\` (keycloak-bridge-core).
 
 Reads every user of the realm and dispatches `KeycloakUserReconciled` (realm and the full `KeycloakUser`) for
 each, so a listener can bring the local copy up to date. Works on every supported Keycloak version, uses the
@@ -154,6 +154,55 @@ keycloak_bridge:
 For each id the walk did not see, the command asks Keycloak for that user and dispatches `KeycloakUserMissing`
 only when Keycloak answers 404. Ids that are not UUIDs (federated users) are skipped.
 
+### On a schedule
+
+The bundle registers no schedule: the app decides when the jobs run. With Symfony Scheduler
+(`symfony/scheduler`, a worker running `bin/console messenger:consume scheduler_default`):
+
+```php
+use Symfony\Component\Console\Messenger\RunCommandMessage;
+use Symfony\Component\Scheduler\Attribute\AsSchedule;
+use Symfony\Component\Scheduler\RecurringMessage;
+use Symfony\Component\Scheduler\Schedule;
+use Symfony\Component\Scheduler\ScheduleProviderInterface;
+
+#[AsSchedule]
+final class KeycloakSchedule implements ScheduleProviderInterface
+{
+    public function getSchedule(): Schedule
+    {
+        return new Schedule()
+            ->add(RecurringMessage::every('10 minutes', new RunCommandMessage('keycloak:events:catch-up')))
+            ->add(RecurringMessage::cron('30 3 * * *', new RunCommandMessage('keycloak:events:reconcile')));
+    }
+}
+```
+
+Or with cron: `*/10 * * * * bin/console keycloak:events:catch-up`.
+
+Each run takes a lock per job and realm, so two runs never read from the same cursor: a run that finds the lock
+held prints `Realm demo: another run holds the lock; skipped.` and exits 0. The lock is `symfony/lock`'s
+`lock.factory`: install `symfony/lock` and set `framework.lock` (Symfony 8 sets it once the package is installed,
+Symfony 7.4 needs it, for example `lock: '%env(LOCK_DSN)%'`). With several hosts give it a shared store (Redis, a
+database). Without a lock factory the commands warn and run unguarded. A crashed run holds
+the lock for at most `lock_ttl` seconds.
+
+Every run records its outcome in the cache. `keycloak:events:status` says when the job last succeeded and exits 1
+when that is older than `--max-age` (default `30m`), so a monitor or a health check can call it:
+
+```bash
+bin/console keycloak:events:status                              # the catch-up
+bin/console keycloak:events:status --job=reconcile --max-age=2d
+```
+
+```text
+catch-up, realm demo: last success 2026-12-30T12:00:00+00:00 (dispatched 3, duplicates 1, pages 1).
+OK: a run succeeded within 30m.
+```
+
+A failed run is listed under its success (`Last failure …: <class>: <message>`). The status reads only the cache,
+so it answers while Keycloak is down.
+
 ## Options
 
 | Option | Default | Meaning |
@@ -165,6 +214,10 @@ only when Keycloak answers 404. Ids that are not UUIDs (federated users) are ski
 | `dedupe_pool` | `cache_pool` | Cache pool for handled event ids. Shared by all web and worker processes. |
 | `dedupe_ttl` | `345600` | Seconds an id is remembered (min. 60). |
 | `messenger_bus` | `null` | Dispatch to this bus instead of the event dispatcher. |
+| `lock_factory` | `lock.factory` if set | `LockFactory` service for the catch-up and reconcile runs. |
+| `lock_ttl` | `900` | Seconds a run holds its lock at most. |
+| `status_store` | `null` | Your `JobStatusStoreInterface` service for the last runs. |
+| `status_pool` | `catch_up.cursor_pool` | Without `status_store`: the pool for the last runs. |
 | `catch_up.enabled` | `false` | Registers `keycloak:events:catch-up`. |
 | `catch_up.realm` | `client_realm` | Realm to read. |
 | `catch_up.client_id`, `client_secret` | — | The reader client; required when enabled. |

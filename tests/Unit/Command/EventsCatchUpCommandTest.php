@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Unit\Command;
 
+use Apacheborys\KeycloakBridgeCore\Events\CacheJobStatusStore;
 use Apacheborys\KeycloakBridgeCore\Events\EventsCatchUp;
+use Apacheborys\KeycloakBridgeCore\Events\JobRunner;
 use Apacheborys\KeycloakBridgeCore\Events\KeycloakEventHandler;
 use Apacheborys\KeycloakBridgeCore\Events\Psr14EventSink;
 use Apacheborys\KeycloakPhpClient\Event\EventFeedCursor;
@@ -161,6 +163,7 @@ final class EventsCatchUpCommandTest extends TestCase
         return new CommandTester(new EventsCatchUpCommand(
             new EventsCatchUp($feed ?? new KeycloakEventFeed($this->store), $this->cursors, $this->handler),
             'demo',
+            new JobRunner(new CacheJobStatusStore(new ArrayAdapter())),
         ));
     }
 }

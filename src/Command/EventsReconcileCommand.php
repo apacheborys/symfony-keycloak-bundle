@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Apacheborys\SymfonyKeycloakBridgeBundle\Command;
 
 use Apacheborys\KeycloakBridgeCore\Events\EventsReconciler;
+use Apacheborys\KeycloakBridgeCore\Events\JobRunner;
 use DateTimeImmutable;
 use Exception;
 use Override;
@@ -28,6 +29,7 @@ final class EventsReconcileCommand extends Command
     public function __construct(
         private readonly EventsReconciler $reconciler,
         private readonly string $defaultRealm,
+        private readonly JobRunner $runner,
     ) {
         parent::__construct();
     }
@@ -68,15 +70,25 @@ final class EventsReconcileCommand extends Command
             }
         }
 
-        $result = $this->reconciler->run($realm, $since);
+        if (!$this->runner->hasLock()) {
+            $io->warning(sprintf(JobRunner::NO_LOCK_WARNING, JobRunner::RECONCILE));
+        }
 
-        $io->writeln(sprintf(
-            'Realm %s: %d users reconciled, %d local users missing in Keycloak%s.',
-            $realm,
-            $result->getReconciled(),
-            $result->getMissing(),
-            $result->areLocalUsersChecked() ? '' : ' (no LocalUserIterator configured)',
-        ));
+        $job = function () use ($io, $realm, $since): array {
+            $result = $this->reconciler->run($realm, $since);
+            $io->writeln(sprintf(
+                'Realm %s: %d users reconciled, %d local users missing in Keycloak%s.',
+                $realm,
+                $result->getReconciled(),
+                $result->getMissing(),
+                $result->areLocalUsersChecked() ? '' : ' (no LocalUserIterator configured)',
+            ));
+
+            return $result->toCounts();
+        };
+        if (!$this->runner->run(JobRunner::RECONCILE, $realm, $job)->ran) {
+            $io->writeln(sprintf(JobRunner::BUSY_MESSAGE, $realm));
+        }
 
         return Command::SUCCESS;
     }

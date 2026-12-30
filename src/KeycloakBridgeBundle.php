@@ -9,10 +9,14 @@ use Apacheborys\KeycloakBridgeCore\Callsign\CallsignValuePrefixer;
 use Apacheborys\KeycloakBridgeCore\Config\UserEntityConfig;
 use Apacheborys\KeycloakBridgeCore\Config\UserEntityConfigFactory;
 use Apacheborys\KeycloakBridgeCore\Events\CacheCatchUpCursorStore;
+use Apacheborys\KeycloakBridgeCore\Events\CacheJobStatusStore;
 use Apacheborys\KeycloakBridgeCore\Events\CatchUpCursorStoreInterface;
 use Apacheborys\KeycloakBridgeCore\Events\EventsCatchUp;
 use Apacheborys\KeycloakBridgeCore\Events\EventsReconciler;
+use Apacheborys\KeycloakBridgeCore\Events\JobRunner;
+use Apacheborys\KeycloakBridgeCore\Events\JobStatusStoreInterface;
 use Apacheborys\KeycloakBridgeCore\Events\KeycloakEventHandler;
+use Apacheborys\KeycloakBridgeCore\Events\Psr14EventSink;
 use Apacheborys\KeycloakBridgeCore\Events\WebhookRequestHandler;
 use Apacheborys\KeycloakBridgeCore\Mapper\CallsignedLocalUserMapper;
 use Apacheborys\KeycloakBridgeCore\Mapper\LocalEntityMapper;
@@ -39,12 +43,12 @@ use Apacheborys\SymfonyKeycloakBridgeBundle\CacheWarmer\SigningKeysCacheWarmer;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\BootstrapCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\EventsCatchUpCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\EventsReconcileCommand;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Command\EventsStatusCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\RefreshSigningKeysCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Controller\KeycloakEventWebhookController;
-use Apacheborys\SymfonyKeycloakBridgeBundle\DependencyInjection\Compiler\DeprecatedServiceIdsPass;
 use Apacheborys\SymfonyKeycloakBridgeBundle\DependencyInjection\Compiler\PasswordHasherMapPass;
 use Apacheborys\SymfonyKeycloakBridgeBundle\DependencyInjection\Compiler\SigningKeyCachePoolPass;
-use Apacheborys\SymfonyKeycloakBridgeBundle\Event\EventDispatcherSink;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Event\JobRunnerFactory;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Event\MessengerEventSink;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Password\PasswordHashExporter;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Routing\EventsRouteLoader;
@@ -102,6 +106,10 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
  *      dedupe_pool: string|null,
  *      dedupe_ttl: int,
  *      messenger_bus: string|null,
+ *      lock_factory: string|null,
+ *      lock_ttl: int,
+ *      status_store: string|null,
+ *      status_pool: string|null,
  *      catch_up: array{
  *          enabled: bool,
  *          realm: string|null,
@@ -142,7 +150,6 @@ final class KeycloakBridgeBundle extends AbstractBundle
 
         $container->addCompilerPass(new SigningKeyCachePoolPass());
         $container->addCompilerPass(new PasswordHasherMapPass());
-        $container->addCompilerPass(new DeprecatedServiceIdsPass());
     }
 
     #[Override]
@@ -448,8 +455,6 @@ final class KeycloakBridgeBundle extends AbstractBundle
         foreach ($config['user_entities'] as $className => $userEntityConfig) {
             $normalizedClassName = str_replace('\\\\', '\\', $className);
             $mapperClass = str_replace('\\\\', '\\', $userEntityConfig['mapper']);
-            // A 0.6 config may still name the mapper by its old class name (deprecated, removed in 0.8.0).
-            $mapperClass = DeprecatedServiceIdsPass::IDS[$mapperClass] ?? $mapperClass;
 
             $services
                 ->set(
@@ -543,6 +548,21 @@ final class KeycloakBridgeBundle extends AbstractBundle
                     ->info('Dispatch events to this Messenger bus instead of the event dispatcher.')
                     ->defaultNull()
                 ->end()
+                ->scalarNode('lock_factory')
+                    ->info('A symfony/lock LockFactory for catch-up and reconcile runs. Default: lock.factory if any.')
+                    ->defaultNull()
+                ->end()
+                ->integerNode('lock_ttl')
+                    ->info('Seconds a run holds its lock at most, so a crashed run does not hold it for ever.')
+                    ->min(1)->defaultValue(900)
+                ->end()
+                ->scalarNode('status_store')->info('A JobStatusStoreInterface service for the last runs.')
+                    ->defaultNull()
+                ->end()
+                ->scalarNode('status_pool')
+                    ->info('Without status_store: a persistent cache pool. Default: catch_up.cursor_pool, cache_pool.')
+                    ->defaultNull()
+                ->end()
                 ->arrayNode('catch_up')
                     ->info("keycloak:events:catch-up over Keycloak's stored events (ADR 0015, Keycloak 26.8+).")
                     ->canBeEnabled()
@@ -604,7 +624,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
         $sink = $events['messenger_bus'] !== null
             ? inline_service(class: MessengerEventSink::class)
                 ->args(arguments: [service(serviceId: $events['messenger_bus'])])
-            : inline_service(class: EventDispatcherSink::class)
+            : inline_service(class: Psr14EventSink::class)
                 ->args(arguments: [service(serviceId: 'event_dispatcher')]);
         $services
             ->set(id: KeycloakEventHandler::class)
@@ -633,6 +653,35 @@ final class KeycloakBridgeBundle extends AbstractBundle
                 ->tag(name: 'routing.loader');
         }
 
+        if ($events['status_store'] !== null) {
+            $services->alias(id: JobStatusStoreInterface::class, referencedId: $events['status_store']);
+        } else {
+            $services
+                ->set(id: CacheJobStatusStore::class)
+                ->args(arguments: [$pool($events['status_pool'] ?? $events['catch_up']['cursor_pool'])]);
+            $services->alias(id: JobStatusStoreInterface::class, referencedId: CacheJobStatusStore::class);
+        }
+
+        $services
+            ->set(id: JobRunner::class)
+            ->factory(factory: JobRunnerFactory::create(...))
+            ->args(arguments: [
+                service(serviceId: JobStatusStoreInterface::class),
+                $events['lock_factory'] !== null
+                    ? service(serviceId: $events['lock_factory'])
+                    : service(serviceId: 'lock.factory')->nullOnInvalid(),
+                $events['lock_ttl'],
+                service(serviceId: 'clock')->nullOnInvalid(),
+                service(serviceId: 'logger')->nullOnInvalid(),
+            ]);
+
+        $catchUpRealm = $events['catch_up']['realm'] ?? $config['client_realm'];
+        $reconcileRealm = $events['reconcile']['realm'] ?? $config['client_realm'];
+        $services
+            ->set(id: EventsStatusCommand::class)
+            ->args(arguments: [service(serviceId: JobRunner::class), $catchUpRealm, $reconcileRealm])
+            ->tag(name: 'console.command');
+
         $services
             ->set(id: EventsReconciler::class)
             ->args(arguments: [
@@ -647,7 +696,8 @@ final class KeycloakBridgeBundle extends AbstractBundle
             ->set(id: EventsReconcileCommand::class)
             ->args(arguments: [
                 service(serviceId: EventsReconciler::class),
-                $events['reconcile']['realm'] ?? $config['client_realm'],
+                $reconcileRealm,
+                service(serviceId: JobRunner::class),
             ])
             ->tag(name: 'console.command');
 
@@ -656,7 +706,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
             return;
         }
 
-        $realm = $catchUp['realm'] ?? $config['client_realm'];
+        $realm = $catchUpRealm;
         $services
             ->set(id: 'keycloak_bridge.events.store_client', class: EventStoreHttpClientInterface::class)
             ->factory(factory: [service(serviceId: KeycloakHttpClientFactory::class), 'createEventStoreHttpClient'])
@@ -696,7 +746,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
 
         $services
             ->set(id: EventsCatchUpCommand::class)
-            ->args(arguments: [service(serviceId: EventsCatchUp::class), $realm])
+            ->args(arguments: [service(serviceId: EventsCatchUp::class), $realm, service(serviceId: JobRunner::class)])
             ->tag(name: 'console.command');
     }
 

@@ -11,6 +11,8 @@ return new Configuration()
     ->ignoreErrorsOnPackage('symfony/framework-bundle', [ErrorType::PROD_DEPENDENCY_ONLY_IN_DEV])
     // Optional: used only when keycloak_bridge.events.messenger_bus is set (composer.json "suggest").
     ->ignoreErrorsOnPackage('symfony/messenger', [ErrorType::DEV_DEPENDENCY_IN_PROD])
+    // Optional: used only when the app has a lock factory (framework.lock, events.lock_factory) (composer.json "suggest").
+    ->ignoreErrorsOnPackage('symfony/lock', [ErrorType::DEV_DEPENDENCY_IN_PROD])
     // Functions declared inside ContainerConfigurator.php, loaded with it rather than autoloaded.
     ->ignoreUnknownFunctions([
         'Symfony\Component\DependencyInjection\Loader\Configurator\inline_service',
