@@ -25,9 +25,13 @@ final class EventsKernel extends Kernel
     /**
      * @param array<string, mixed> $events the keycloak_bridge.events configuration
      * @param array<string, mixed> $overrides other keycloak_bridge options
+     * @param string|false|null $lock framework.lock, for example "flock"; false: none; null: the framework's default
      */
-    public function __construct(private readonly array $events, private readonly array $overrides = [])
-    {
+    public function __construct(
+        private readonly array $events,
+        private readonly array $overrides = [],
+        private readonly string|false|null $lock = null,
+    ) {
         parent::__construct('test', false);
     }
 
@@ -40,7 +44,7 @@ final class EventsKernel extends Kernel
     #[Override]
     public function getCacheDir(): string
     {
-        return TestKernel::runCacheRoot() . 'events-' . md5(serialize([$this->events, $this->overrides]));
+        return TestKernel::runCacheRoot() . 'events-' . md5(serialize([$this->events, $this->overrides, $this->lock]));
     }
 
     #[Override]
@@ -51,7 +55,12 @@ final class EventsKernel extends Kernel
 
     protected function configureContainer(ContainerConfigurator $container): void
     {
-        $container->extension('framework', ['secret' => 'test', 'test' => true, 'http_method_override' => false]);
+        $container->extension('framework', [
+            'secret' => 'test',
+            'test' => true,
+            'http_method_override' => false,
+            ...($this->lock === null ? [] : ['lock' => $this->lock]),
+        ]);
         $services = $container->services();
         $services->set('logger', NullLogger::class);
         $services->set('psr18.client', NullPsr18Client::class);
