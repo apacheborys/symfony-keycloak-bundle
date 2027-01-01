@@ -11,6 +11,18 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+### Fixed
+
+- A configured user class that is not a Doctrine entity, such as an in-memory user, broke the migration
+  (keycloak-cluster TASK-096, found on the stand):
+  - every Keycloak password change failed in the handler that empties the local hash, so the webhook answered an
+    error and Keycloak redelivered the event, for the other handlers too;
+  - `keycloak:users:migrate`, `keycloak:migration:preflight` and `keycloak:users:legacy-report` without `--class`
+    failed on that class.
+
+  The migration now covers the configured classes Doctrine maps and leaves the others out. `--class` with such a
+  class says it is not a Doctrine entity.
+
 ## [0.9.0] - 2027-01-01
 
 ### Upgrade from 0.8

@@ -848,7 +848,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
 
         $services
             ->set(id: MigrationEntities::class)
-            ->args(arguments: [tagged_iterator(tag: 'keycloak.user_entity_config'), $fields]);
+            ->args(arguments: [tagged_iterator(tag: 'keycloak.user_entity_config'), $fields, $entityManager]);
 
         $services
             ->set(id: DoctrineMigrationUserSource::class)
