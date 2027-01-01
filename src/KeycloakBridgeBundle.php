@@ -145,7 +145,6 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
  *      enabled: bool,
  *      entity_manager: string,
  *      lock_ttl: int,
- *      drop_local_hash: bool,
  *      forward: array{table: string, secret: string, connection: string, max_attempts: int, lock_ttl: int}
  *  },
  *  user_entities: array<string, array{
@@ -781,11 +780,6 @@ final class KeycloakBridgeBundle extends AbstractBundle
                     ->info('Seconds a migration run holds its lock at most; above the longest batch.')
                     ->min(60)->defaultValue(7200)
                 ->end()
-                ->booleanNode('drop_local_hash')
-                    ->info("Empty a user's local hash on every Keycloak password change (ADR 0020). Turn it on once "
-                        . "the app's login can go through Keycloak.")
-                    ->defaultTrue()
-                ->end()
                 ->arrayNode('forward')
                     ->info('The passwords the app changes, kept until keycloak:passwords:forward sends them.')
                     ->addDefaultsIfNotSet()
@@ -894,9 +888,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
             ->set(id: DoctrineLocalPasswordHashes::class)
             ->args(arguments: [$entityManager, service(serviceId: MigrationEntities::class)]);
 
-        if ($migration['drop_local_hash']) {
-            $this->loadDropLocalHash($config, $services);
-        }
+        $this->loadDropLocalHash($config, $services);
 
         $forward = $migration['forward'];
         $services

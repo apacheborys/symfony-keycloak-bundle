@@ -26,8 +26,8 @@ Design decisions behind these changes are recorded in
   - `keycloak:migration:preflight` and `keycloak:users:legacy-report`.
   - `PasswordForwarder` as a service, and `keycloak:passwords:forward`: the passwords the app changes reach
     Keycloak. They wait in the `keycloak_password_forwards` table, sealed, one row per user.
-  - The core's `DropLocalPasswordHash` listens to `UserPasswordChanged` and empties the user's local hash
-    (`migration.drop_local_hash`, on by default: turn it off until the app's login can go through Keycloak).
+  - The core's `DropLocalPasswordHash` listens to `UserPasswordChanged` and empties the user's local hash. Every
+    login goes through Keycloak.
   - `DoctrineMigrationUserSource`, `DoctrineLocalPasswordHashes`, `DbalPasswordForwardStore`.
 - `user_entities.*.keycloak_id_field` (default `keycloakId`) and `password_field` (default `password`).
 

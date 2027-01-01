@@ -80,22 +80,6 @@ final class MigrationContainerTest extends TestCase
         $kernel->shutdown();
     }
 
-    public function testTheLocalHashCanBeKept(): void
-    {
-        $kernel = new MigrationKernel([
-            'migration' => [
-                'enabled' => true,
-                'drop_local_hash' => false,
-                'forward' => ['secret' => 'a-secret-of-at-least-16-bytes'],
-            ],
-        ]);
-        $kernel->boot();
-
-        self::assertFalse($this->testContainer($kernel)->has(DropLocalPasswordHash::class));
-        self::assertTrue($this->testContainer($kernel)->has(PasswordForwarder::class));
-        $kernel->shutdown();
-    }
-
     public function testTheMigrationNeedsAUserEntity(): void
     {
         $kernel = new MigrationKernel(['user_entities' => []]);

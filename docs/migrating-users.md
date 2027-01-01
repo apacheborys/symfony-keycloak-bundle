@@ -17,7 +17,6 @@ keycloak_bridge:
         enabled: true
         # entity_manager: doctrine.orm.entity_manager
         # lock_ttl: 7200                      seconds a run holds its lock at most
-        # drop_local_hash: true               empty the local hash on every Keycloak password change
         # forward:
         #     secret: '%kernel.secret%'       seals each waiting password; at least 16 bytes
         #     connection: doctrine.dbal.default_connection
@@ -104,9 +103,8 @@ $entityManager->flush();
 dispatcher, or on `events.messenger_bus`. It empties the hash of the user with that Keycloak id, whoever changed it,
 your app included. The next login of that user to your app must go through Keycloak.
 
-So a user who changes the password in your app can no longer log in to your app with it until your login goes through
-Keycloak. If your app cannot yet send its login through Keycloak, set `migration.drop_local_hash: false` until it
-can. The passwords are still forwarded; only the local hash is kept.
+Every login goes through Keycloak (keycloak-cluster ADR 0020): a token your app issues from its own password check is
+not legitimate. Send your app's login through Keycloak before you enable the migration.
 
 A re-hash on login (`PasswordUpgraderInterface`) forwards nothing: the password is the same.
 
