@@ -13,6 +13,9 @@ return new Configuration()
     ->ignoreErrorsOnPackage('symfony/messenger', [ErrorType::DEV_DEPENDENCY_IN_PROD])
     // Optional: used only when the app has a lock factory (framework.lock, events.lock_factory) (composer.json "suggest").
     ->ignoreErrorsOnPackage('symfony/lock', [ErrorType::DEV_DEPENDENCY_IN_PROD])
+    // Optional: used only when keycloak_bridge.migration is enabled (composer.json "suggest").
+    ->ignoreErrorsOnPackage('doctrine/orm', [ErrorType::DEV_DEPENDENCY_IN_PROD])
+    ->ignoreErrorsOnPackage('doctrine/dbal', [ErrorType::DEV_DEPENDENCY_IN_PROD])
     // Functions declared inside ContainerConfigurator.php, loaded with it rather than autoloaded.
     ->ignoreUnknownFunctions([
         'Symfony\Component\DependencyInjection\Loader\Configurator\inline_service',

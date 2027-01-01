@@ -15,3 +15,11 @@ parameters:
             path: tests/Kernel/*
             # Reported only on Symfony 8.1+; CI also runs Symfony 7.4.
             reportUnmatched: false
+        -
+            # DBAL 4.5 deprecates the Table builder methods; their replacement does not exist before 4.5, and apps
+            # on DBAL 4.0 to 4.4 (the stand included) need the forward table too.
+            identifier: method.deprecated
+            paths:
+                - src/Migration/DbalPasswordForwardStore.php
+                - tests/Integration/Migration/DbalPasswordForwardStoreTest.php
+            reportUnmatched: false

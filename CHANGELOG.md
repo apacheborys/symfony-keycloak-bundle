@@ -11,6 +11,28 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+## [0.9.0] - 2027-01-01
+
+### Upgrade from 0.8
+
+- Requires keycloak-bridge-core 0.4 and keycloak-php-client 0.11 (`^0.4`, `^0.11`). The core needs `ext-sodium`.
+- The job status store and its pool are set up when the events or the migration are enabled (before: the events
+  only). The error without a cache pool now also names `events.status_pool`.
+
+### Added
+
+- `keycloak_bridge.migration` (keycloak-cluster TDD-010, ADR 0019, ADR 0020; TASK-094), off unless enabled, with
+  `doctrine/orm`. See [docs/migrating-users.md](docs/migrating-users.md).
+  - `keycloak:users:migrate`: links, creates or reports each Doctrine user without a Keycloak id, and writes the id
+    back. It resumes, retries, and reports.
+  - `keycloak:migration:preflight` and `keycloak:users:legacy-report`.
+  - `PasswordForwarder` as a service, and `keycloak:passwords:forward`: the passwords the app changes reach
+    Keycloak. They wait in the `keycloak_password_forwards` table, sealed, one row per user.
+  - The core's `DropLocalPasswordHash` listens to `UserPasswordChanged` and empties the user's local hash. Every
+    login goes through Keycloak.
+  - `DoctrineMigrationUserSource`, `DoctrineLocalPasswordHashes`, `DbalPasswordForwardStore`.
+- `user_entities.*.keycloak_id_field` (default `keycloakId`) and `password_field` (default `password`).
+
 ## [0.8.0] - 2026-12-30
 
 ### Upgrade from 0.7
@@ -371,7 +393,8 @@ Requires keycloak-php-client 0.5.
   administrators only, and existing attributes are reconciled on bootstrap. Run bootstrap once after
   upgrading. See [GHSA-f9cc-wgh4-rmfq](https://github.com/apacheborys/symfony-keycloak-bundle/security/advisories/GHSA-f9cc-wgh4-rmfq).
 
-[Unreleased]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.8.0...HEAD
+[Unreleased]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.9.0...HEAD
+[0.9.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.8.0...0.9.0
 [0.8.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.7.1...0.8.0
 [0.7.1]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.7.0...0.7.1
 [0.7.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.6.0...0.7.0

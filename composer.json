@@ -5,8 +5,8 @@
     "type": "symfony-bundle",
     "require": {
         "php": "^8.4",
-        "apacheborys/keycloak-bridge-core": "^0.3",
-        "apacheborys/keycloak-php-client": "^0.9",
+        "apacheborys/keycloak-bridge-core": "^0.4",
+        "apacheborys/keycloak-php-client": "^0.11",
         "psr/clock": "^1.0",
         "psr/http-client": "^1.0",
         "psr/http-factory": "^1.0",
@@ -24,6 +24,8 @@
         "symfony/security-http": "^7.4 || ^8.0"
     },
     "require-dev": {
+        "doctrine/dbal": "^4.2",
+        "doctrine/orm": "^3.5",
         "ergebnis/composer-normalize": "^2.59",
         "friendsofphp/php-cs-fixer": "^3.95",
         "infection/infection": "^0.35.16",
@@ -45,6 +47,7 @@
         "symfony/security-bundle": "^7.4 || ^8.0"
     },
     "suggest": {
+        "doctrine/orm": "To move the app's users into Keycloak and forward their password changes (keycloak_bridge.migration)",
         "symfony/lock": "To keep catch-up and reconcile runs apart (framework.lock, keycloak_bridge.events.lock_factory)",
         "symfony/messenger": "To dispatch Keycloak events as Messenger messages (events.messenger_bus)"
     },
@@ -103,6 +106,6 @@
             "@php -d pcov.enabled=1 vendor/bin/phpunit --coverage-clover build/coverage/clover.xml",
             "@php scripts/check-coverage.php build/coverage/clover.xml 85"
         ],
-        "test:mutation": "@php -d pcov.enabled=1 vendor/bin/infection --no-progress --show-mutations=0 --filter=src/Password/PasswordHashExporter.php,src/Security/KeycloakJwtAuthenticator.php,src/Security/KeycloakJwtUser.php,src/Security/Exception/KeycloakJwtAuthenticationException.php,src/Event/MessengerEventSink.php,src/Event/EventDispatcherSink.php,src/DependencyInjection/Compiler/DeprecatedServiceIdsPass.php,src/Controller/KeycloakEventWebhookController.php,src/Command/EventsCatchUpCommand.php,src/Command/EventsReconcileCommand.php"
+        "test:mutation": "@php -d pcov.enabled=1 vendor/bin/infection --no-progress --show-mutations=0 --filter=src/Password/PasswordHashExporter.php,src/Security/KeycloakJwtAuthenticator.php,src/Security/KeycloakJwtUser.php,src/Security/Exception/KeycloakJwtAuthenticationException.php,src/Event/MessengerEventSink.php,src/Event/EventDispatcherSink.php,src/DependencyInjection/Compiler/DeprecatedServiceIdsPass.php,src/Controller/KeycloakEventWebhookController.php,src/Command/EventsCatchUpCommand.php,src/Command/EventsReconcileCommand.php,src/Command/UsersMigrateCommand.php,src/Command/UsersLegacyReportCommand.php,src/Command/MigrationPreflightCommand.php,src/Command/PasswordsForwardCommand.php,src/Migration"
     }
 }
