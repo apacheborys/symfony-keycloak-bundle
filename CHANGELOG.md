@@ -11,6 +11,8 @@ Design decisions behind these changes are recorded in
 
 ## [Unreleased]
 
+## [0.9.0] - 2027-01-01
+
 ### Upgrade from 0.8
 
 - Requires keycloak-bridge-core 0.4 and keycloak-php-client 0.11 (`^0.4`, `^0.11`). The core needs `ext-sodium`.
@@ -391,7 +393,8 @@ Requires keycloak-php-client 0.5.
   administrators only, and existing attributes are reconciled on bootstrap. Run bootstrap once after
   upgrading. See [GHSA-f9cc-wgh4-rmfq](https://github.com/apacheborys/symfony-keycloak-bundle/security/advisories/GHSA-f9cc-wgh4-rmfq).
 
-[Unreleased]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.8.0...HEAD
+[Unreleased]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.9.0...HEAD
+[0.9.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.8.0...0.9.0
 [0.8.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.7.1...0.8.0
 [0.7.1]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.7.0...0.7.1
 [0.7.0]: https://github.com/apacheborys/symfony-keycloak-bundle/compare/0.6.0...0.7.0
