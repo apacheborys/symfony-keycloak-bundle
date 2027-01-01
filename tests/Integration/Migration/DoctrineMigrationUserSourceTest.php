@@ -132,9 +132,11 @@ final class DoctrineMigrationUserSourceTest extends TestCase
             new StrictAppUser('a', $this->hash, self::KEYCLOAK_ID),
             new StrictAppUser('b', $this->hash, 'staff-only'),
         );
+        // PlainUser, configured but not a Doctrine entity, is left out (keycloak-cluster TASK-096).
         $hashes = new DoctrineLocalPasswordHashes($this->entityManager, Doctrine::entities(
             [StrictAppUser::class => ['keycloak_id_field' => 'kcId', 'password_field' => 'hash']],
             strict: true,
+            plain: true,
         ));
 
         self::assertTrue($hashes->forget(self::KEYCLOAK_ID));

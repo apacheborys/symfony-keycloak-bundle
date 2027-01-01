@@ -6,6 +6,7 @@ namespace Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Unit\Migration;
 
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\Migration\AppUser;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\Migration\Doctrine;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\Migration\PlainUser;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Tests\Stub\Migration\StrictAppUser;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
@@ -28,6 +29,19 @@ final class MigrationEntitiesTest extends TestCase
         self::assertSame('kcId', $entities->keycloakIdField(StrictAppUser::class));
         self::assertSame('hash', $entities->passwordField(StrictAppUser::class));
         self::assertSame('staff', $entities->config(StrictAppUser::class)->getRealm());
+    }
+
+    public function testAClassDoctrineDoesNotMapIsLeftOut(): void
+    {
+        $entities = Doctrine::entities(plain: true);
+
+        self::assertSame([AppUser::class], $entities->classes());
+        self::assertSame('users', $entities->realmOf(PlainUser::class));
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessageIs(
+            PlainUser::class . ' is not a Doctrine entity: the migration reads and marks Doctrine entities only.',
+        );
+        $entities->resolve(PlainUser::class);
     }
 
     public function testAnUnknownClassIsNamed(): void
