@@ -20,8 +20,17 @@ use Apacheborys\KeycloakBridgeCore\Events\Psr14EventSink;
 use Apacheborys\KeycloakBridgeCore\Events\WebhookRequestHandler;
 use Apacheborys\KeycloakBridgeCore\Mapper\CallsignedLocalUserMapper;
 use Apacheborys\KeycloakBridgeCore\Mapper\LocalEntityMapper;
+use Apacheborys\KeycloakBridgeCore\Migration\DropLocalPasswordHash;
+use Apacheborys\KeycloakBridgeCore\Migration\LegacyCredentialReport;
+use Apacheborys\KeycloakBridgeCore\Migration\MigrationUserSourceInterface;
+use Apacheborys\KeycloakBridgeCore\Migration\PasswordForwarder;
+use Apacheborys\KeycloakBridgeCore\Migration\PasswordForwardStoreInterface;
+use Apacheborys\KeycloakBridgeCore\Migration\PasswordSealer;
+use Apacheborys\KeycloakBridgeCore\Migration\Retry;
+use Apacheborys\KeycloakBridgeCore\Migration\UserMigrator;
 use Apacheborys\KeycloakBridgeCore\SigningKeys\SigningKeyRefresher;
 use Apacheborys\KeycloakPhpClient\Event\KeycloakEventFeed;
+use Apacheborys\KeycloakPhpClient\Event\UserPasswordChanged;
 use Apacheborys\KeycloakPhpClient\Http\EventStoreHttpClientInterface;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClient;
 use Apacheborys\KeycloakPhpClient\Http\KeycloakHttpClientFactory;
@@ -44,15 +53,26 @@ use Apacheborys\SymfonyKeycloakBridgeBundle\Command\BootstrapCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\EventsCatchUpCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\EventsReconcileCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\EventsStatusCommand;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Command\MigrationPreflightCommand;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Command\PasswordsForwardCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Command\RefreshSigningKeysCommand;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Command\UsersLegacyReportCommand;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Command\UsersMigrateCommand;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Controller\KeycloakEventWebhookController;
 use Apacheborys\SymfonyKeycloakBridgeBundle\DependencyInjection\Compiler\PasswordHasherMapPass;
 use Apacheborys\SymfonyKeycloakBridgeBundle\DependencyInjection\Compiler\SigningKeyCachePoolPass;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Event\JobRunnerFactory;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Event\MessengerEventSink;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Migration\DbalPasswordForwardStore;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Migration\DoctrineLocalPasswordHashes;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Migration\DoctrineMigrationUserSource;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Migration\MigrationEntities;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Migration\MigrationFactory;
+use Apacheborys\SymfonyKeycloakBridgeBundle\Migration\PasswordForwardSchemaListener;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Password\PasswordHashExporter;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Routing\EventsRouteLoader;
 use Apacheborys\SymfonyKeycloakBridgeBundle\Security\KeycloakJwtAuthenticator;
+use Doctrine\ORM\EntityManagerInterface;
 use Override;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
@@ -121,6 +141,13 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
  *      },
  *      reconcile: array{realm: string|null, local_user_iterator: string|null}
  *  },
+ *  migration: array{
+ *      enabled: bool,
+ *      entity_manager: string,
+ *      lock_ttl: int,
+ *      drop_local_hash: bool,
+ *      forward: array{table: string, secret: string, connection: string, max_attempts: int, lock_ttl: int}
+ *  },
  *  user_entities: array<string, array{
  *      realm: string,
  *      attributes_map: list<array{
@@ -135,7 +162,9 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_it
  *          prefix: string,
  *          suffix: string
  *      },
- *      mapper: string
+ *      mapper: string,
+ *      keycloak_id_field: string,
+ *      password_field: string
  *  }>
  * }
  */
@@ -236,6 +265,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
                     ->end()
                 ->end()
                 ->append($this->eventsNode())
+                ->append($this->migrationNode())
                 ->arrayNode('user_entities')
                     ->useAttributeAsKey('class')
                     ->arrayPrototype()
@@ -262,6 +292,14 @@ final class KeycloakBridgeBundle extends AbstractBundle
                                 ->end()
                             ->end()
                             ->scalarNode('mapper')->defaultValue(LocalEntityMapper::class)->cannotBeEmpty()->end()
+                            ->scalarNode('keycloak_id_field')
+                                ->info('For the migration: the Doctrine field that holds the Keycloak id.')
+                                ->defaultValue('keycloakId')->cannotBeEmpty()
+                            ->end()
+                            ->scalarNode('password_field')
+                                ->info('For the migration: the Doctrine field that holds the password hash.')
+                                ->defaultValue('password')->cannotBeEmpty()
+                            ->end()
                         ->end()
                     ->end()
                     ->defaultValue([])
@@ -441,8 +479,16 @@ final class KeycloakBridgeBundle extends AbstractBundle
             ->args(arguments: [service(serviceId: KeycloakBootstrapper::class)])
             ->tag(name: 'console.command');
 
+        if ($config['events']['enabled'] || $config['migration']['enabled']) {
+            $this->loadJobStatus($config, $services);
+        }
+
         if ($config['events']['enabled']) {
             $this->loadEvents($config, $services);
+        }
+
+        if ($config['migration']['enabled']) {
+            $this->loadMigration($config, $services);
         }
 
         if ($config['user_entities'] === []) {
@@ -609,17 +655,7 @@ final class KeycloakBridgeBundle extends AbstractBundle
     private function loadEvents(array $config, ServicesConfigurator $services): void
     {
         $events = $config['events'];
-        $pool = static function (?string $id) use ($config): ReferenceConfigurator {
-            $id ??= $config['cache_pool'];
-            if ($id === null) {
-                throw new InvalidConfigurationException(
-                    'keycloak_bridge.events needs a cache pool: set events.dedupe_pool, events.catch_up.cursor_pool '
-                    . 'or cache_pool.',
-                );
-            }
-
-            return service(serviceId: $id);
-        };
+        $pool = static fn(?string $id): ReferenceConfigurator => self::pool($config, $id);
 
         $sink = $events['messenger_bus'] !== null
             ? inline_service(class: MessengerEventSink::class)
@@ -653,27 +689,10 @@ final class KeycloakBridgeBundle extends AbstractBundle
                 ->tag(name: 'routing.loader');
         }
 
-        if ($events['status_store'] !== null) {
-            $services->alias(id: JobStatusStoreInterface::class, referencedId: $events['status_store']);
-        } else {
-            $services
-                ->set(id: CacheJobStatusStore::class)
-                ->args(arguments: [$pool($events['status_pool'] ?? $events['catch_up']['cursor_pool'])]);
-            $services->alias(id: JobStatusStoreInterface::class, referencedId: CacheJobStatusStore::class);
-        }
-
         $services
             ->set(id: JobRunner::class)
             ->factory(factory: JobRunnerFactory::create(...))
-            ->args(arguments: [
-                service(serviceId: JobStatusStoreInterface::class),
-                $events['lock_factory'] !== null
-                    ? service(serviceId: $events['lock_factory'])
-                    : service(serviceId: 'lock.factory')->nullOnInvalid(),
-                $events['lock_ttl'],
-                service(serviceId: 'clock')->nullOnInvalid(),
-                service(serviceId: 'logger')->nullOnInvalid(),
-            ]);
+            ->args(arguments: self::jobRunnerArgs($config, $events['lock_ttl']));
 
         $catchUpRealm = $events['catch_up']['realm'] ?? $config['client_realm'];
         $reconcileRealm = $events['reconcile']['realm'] ?? $config['client_realm'];
@@ -748,6 +767,260 @@ final class KeycloakBridgeBundle extends AbstractBundle
             ->set(id: EventsCatchUpCommand::class)
             ->args(arguments: [service(serviceId: EventsCatchUp::class), $realm, service(serviceId: JobRunner::class)])
             ->tag(name: 'console.command');
+    }
+
+    private function migrationNode(): ArrayNodeDefinition
+    {
+        $node = new TreeBuilder('migration')->getRootNode();
+        $node
+            ->info("Moving the app's users into Keycloak with Doctrine (keycloak-cluster TDD-010). Off unless enabled.")
+            ->canBeEnabled()
+            ->children()
+                ->scalarNode('entity_manager')->defaultValue('doctrine.orm.entity_manager')->cannotBeEmpty()->end()
+                ->integerNode('lock_ttl')
+                    ->info('Seconds a migration run holds its lock at most; above the longest batch.')
+                    ->min(60)->defaultValue(7200)
+                ->end()
+                ->booleanNode('drop_local_hash')
+                    ->info("Empty a user's local hash on every Keycloak password change (ADR 0020). Turn it on once "
+                        . "the app's login can go through Keycloak.")
+                    ->defaultTrue()
+                ->end()
+                ->arrayNode('forward')
+                    ->info('The passwords the app changes, kept until keycloak:passwords:forward sends them.')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->scalarNode('table')->defaultValue(DbalPasswordForwardStore::DEFAULT_TABLE)->cannotBeEmpty()
+                        ->end()
+                        ->scalarNode('secret')
+                            ->info('Seals each password while it waits; at least 16 bytes. Default: kernel.secret.')
+                            ->defaultValue('%kernel.secret%')->cannotBeEmpty()
+                        ->end()
+                        ->scalarNode('connection')->defaultValue('doctrine.dbal.default_connection')->cannotBeEmpty()
+                        ->end()
+                        ->integerNode('max_attempts')->min(1)->max(100)->defaultValue(PasswordForwarder::MAX_ATTEMPTS)
+                        ->end()
+                        ->integerNode('lock_ttl')->info('Seconds a forward run holds its lock at most.')
+                            ->min(10)->defaultValue(300)
+                        ->end()
+                    ->end()
+                ->end()
+            ->end()
+        ;
+
+        return $node;
+    }
+
+    /**
+     * @param BridgeConfig $config
+     */
+    private function loadJobStatus(array $config, ServicesConfigurator $services): void
+    {
+        $events = $config['events'];
+        if ($events['status_store'] !== null) {
+            $services->alias(id: JobStatusStoreInterface::class, referencedId: $events['status_store']);
+
+            return;
+        }
+
+        $services
+            ->set(id: CacheJobStatusStore::class)
+            ->args(arguments: [self::pool($config, $events['status_pool'] ?? $events['catch_up']['cursor_pool'])]);
+        $services->alias(id: JobStatusStoreInterface::class, referencedId: CacheJobStatusStore::class);
+    }
+
+    /**
+     * @param BridgeConfig $config
+     */
+    private function loadMigration(array $config, ServicesConfigurator $services): void
+    {
+        if (!interface_exists(EntityManagerInterface::class)) {
+            throw new InvalidConfigurationException('keycloak_bridge.migration needs doctrine/orm.');
+        }
+
+        if ($config['user_entities'] === []) {
+            throw new InvalidConfigurationException('keycloak_bridge.migration needs at least one user entity.');
+        }
+
+        $migration = $config['migration'];
+        $entityManager = service(serviceId: $migration['entity_manager']);
+        $fields = [];
+        foreach ($config['user_entities'] as $className => $entity) {
+            $fields[str_replace('\\\\', '\\', $className)] = [
+                'keycloak_id_field' => $entity['keycloak_id_field'],
+                'password_field' => $entity['password_field'],
+            ];
+        }
+
+        $services
+            ->set(id: MigrationEntities::class)
+            ->args(arguments: [tagged_iterator(tag: 'keycloak.user_entity_config'), $fields]);
+
+        $services
+            ->set(id: DoctrineMigrationUserSource::class)
+            ->args(arguments: [
+                $entityManager,
+                service(serviceId: PasswordHashExporter::class),
+                service(serviceId: MigrationEntities::class),
+            ]);
+        $services->alias(id: MigrationUserSourceInterface::class, referencedId: DoctrineMigrationUserSource::class);
+
+        $services
+            ->set(id: 'keycloak_bridge.migration.job_runner', class: JobRunner::class)
+            ->factory(factory: JobRunnerFactory::create(...))
+            ->args(arguments: self::jobRunnerArgs($config, $migration['lock_ttl']));
+
+        $services
+            ->set(id: UserMigrator::class)
+            ->args(arguments: [
+                service(serviceId: KeycloakServiceInterface::class),
+                service(serviceId: MigrationUserSourceInterface::class),
+                service(serviceId: 'keycloak_bridge.migration.job_runner'),
+                inline_service(class: Retry::class),
+                service(serviceId: 'clock')->nullOnInvalid(),
+                service(serviceId: 'logger')->ignoreOnInvalid(),
+            ]);
+
+        $services
+            ->set(id: LegacyCredentialReport::class)
+            ->factory(factory: MigrationFactory::legacyCredentialReport(...))
+            ->args(arguments: [
+                service(serviceId: KeycloakHttpClientInterface::class),
+                service(serviceId: MigrationUserSourceInterface::class),
+                service(serviceId: MigrationEntities::class),
+            ]);
+
+        $services
+            ->set(id: DoctrineLocalPasswordHashes::class)
+            ->args(arguments: [$entityManager, service(serviceId: MigrationEntities::class)]);
+
+        if ($migration['drop_local_hash']) {
+            $this->loadDropLocalHash($config, $services);
+        }
+
+        $forward = $migration['forward'];
+        $services
+            ->set(id: DbalPasswordForwardStore::class)
+            ->args(arguments: [
+                service(serviceId: $forward['connection']),
+                inline_service(class: PasswordSealer::class)->args(arguments: [$forward['secret']]),
+                $forward['table'],
+                service(serviceId: 'logger')->ignoreOnInvalid(),
+            ]);
+        $services->alias(id: PasswordForwardStoreInterface::class, referencedId: DbalPasswordForwardStore::class);
+
+        $services
+            ->set(id: PasswordForwardSchemaListener::class)
+            ->args(arguments: [service(serviceId: DbalPasswordForwardStore::class)])
+            ->tag(name: 'doctrine.event_listener', attributes: ['event' => 'postGenerateSchema']);
+
+        $services
+            ->set(id: PasswordForwarder::class)
+            ->factory(factory: MigrationFactory::passwordForwarder(...))
+            ->args(arguments: [
+                service(serviceId: KeycloakHttpClientInterface::class),
+                service(serviceId: PasswordForwardStoreInterface::class),
+                service(serviceId: MigrationEntities::class),
+                $forward['max_attempts'],
+                service(serviceId: 'clock')->nullOnInvalid(),
+                service(serviceId: 'logger')->nullOnInvalid(),
+            ])
+            ->public();
+
+        $services
+            ->set(id: 'keycloak_bridge.migration.forward_job_runner', class: JobRunner::class)
+            ->factory(factory: JobRunnerFactory::create(...))
+            ->args(arguments: self::jobRunnerArgs($config, $forward['lock_ttl']));
+
+        $services
+            ->set(id: UsersMigrateCommand::class)
+            ->args(arguments: [
+                service(serviceId: UserMigrator::class),
+                service(serviceId: MigrationEntities::class),
+                service(serviceId: 'keycloak_bridge.migration.job_runner'),
+            ])
+            ->tag(name: 'console.command');
+
+        $services
+            ->set(id: UsersLegacyReportCommand::class)
+            ->args(arguments: [
+                service(serviceId: LegacyCredentialReport::class),
+                service(serviceId: MigrationEntities::class),
+            ])
+            ->tag(name: 'console.command');
+
+        $services
+            ->set(id: MigrationPreflightCommand::class)
+            ->args(arguments: [
+                service(serviceId: KeycloakHttpClientInterface::class),
+                service(serviceId: UserMigrator::class),
+                service(serviceId: MigrationEntities::class),
+            ])
+            ->tag(name: 'console.command');
+
+        $services
+            ->set(id: PasswordsForwardCommand::class)
+            ->args(arguments: [
+                service(serviceId: PasswordForwarder::class),
+                service(serviceId: 'keycloak_bridge.migration.forward_job_runner'),
+            ])
+            ->tag(name: 'console.command');
+    }
+
+    /**
+     * @param BridgeConfig $config
+     */
+    private function loadDropLocalHash(array $config, ServicesConfigurator $services): void
+    {
+        $listener = $services
+            ->set(id: DropLocalPasswordHash::class)
+            ->args(arguments: [
+                service(serviceId: DoctrineLocalPasswordHashes::class),
+                service(serviceId: 'logger')->ignoreOnInvalid(),
+            ])
+            ->tag(name: 'kernel.event_listener', attributes: ['event' => UserPasswordChanged::class]);
+        if ($config['events']['messenger_bus'] !== null) {
+            $listener->tag(name: 'messenger.message_handler', attributes: [
+                'bus' => $config['events']['messenger_bus'],
+                'handles' => UserPasswordChanged::class,
+            ]);
+        }
+    }
+
+    /**
+     * @param BridgeConfig $config
+     *
+     * @return list<mixed>
+     */
+    private static function jobRunnerArgs(array $config, int $lockTtl): array
+    {
+        $lockFactory = $config['events']['lock_factory'];
+
+        return [
+            service(serviceId: JobStatusStoreInterface::class),
+            $lockFactory !== null
+                ? service(serviceId: $lockFactory)
+                : service(serviceId: 'lock.factory')->nullOnInvalid(),
+            $lockTtl,
+            service(serviceId: 'clock')->nullOnInvalid(),
+            service(serviceId: 'logger')->nullOnInvalid(),
+        ];
+    }
+
+    /**
+     * @param BridgeConfig $config
+     */
+    private static function pool(array $config, ?string $id): ReferenceConfigurator
+    {
+        $id ??= $config['cache_pool'];
+        if ($id === null) {
+            throw new InvalidConfigurationException(
+                "keycloak_bridge.events needs a cache pool, also for the migration's job status: set "
+                . 'events.dedupe_pool, events.status_pool, events.catch_up.cursor_pool or cache_pool.',
+            );
+        }
+
+        return service(serviceId: $id);
     }
 
     private function httpServiceRef(?string $configured, string $default): ReferenceConfigurator
